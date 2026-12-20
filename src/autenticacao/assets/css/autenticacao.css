@@ -262,7 +262,7 @@
 .campo-input:focus {
   border-color: var(--cor-primaria);
   box-shadow: 0 0 0 1px var(--cor-primaria);
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .campo-input-erro {
@@ -272,6 +272,7 @@
 .campo-input-erro:focus {
   border-color: var(--cor-erro);
   box-shadow: 0 0 0 1px var(--cor-erro);
+  outline: 2px solid transparent;
 }
 
 .campo-input:-webkit-autofill,
@@ -446,7 +447,7 @@
 .tela-workspace-inicial {
   min-height: 100vh;
   background-color: var(--cor-fundo);
-  padding: var(--espaco-lg);
+  padding: var(--espaco-md);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -458,7 +459,7 @@
   background-color: var(--cor-card);
   border: 1px solid var(--cor-borda);
   border-radius: var(--raio-md);
-  padding: var(--espaco-xl);
+  padding: var(--espaco-lg);
   display: flex;
   flex-direction: column;
   gap: var(--espaco-lg);
@@ -466,6 +467,7 @@
 
 .workspace-topo {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--espaco-md);
@@ -483,10 +485,19 @@
   font-family: var(--fonte-mono);
   font-size: 13px;
   color: var(--cor-sobre-primaria-container);
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 640px) {
   .cartao-autenticacao {
+    padding: var(--espaco-xl);
+  }
+
+  .tela-workspace-inicial {
+    padding: var(--espaco-lg);
+  }
+
+  .cartao-workspace-inicial {
     padding: var(--espaco-xl);
   }
 }

@@ -16,7 +16,12 @@ export default function RotaPrivada({ children }) {
   }
 
   if (!autenticado) {
-    return <Navigate to="/login" replace state={{ origem: location }} />;
+    const origem = {
+      pathname: location.pathname,
+      search: location.search,
+      hash: location.hash,
+    };
+    return <Navigate to="/login" replace state={{ origem }} />;
   }
 
   return children;

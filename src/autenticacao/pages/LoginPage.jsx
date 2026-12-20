@@ -11,16 +11,31 @@ import {
 } from '../components/validacaoAutenticacao.js';
 import '../assets/css/autenticacao.css';
 
+const CAMPOS_LOGIN = ['email', 'senha'];
+
+function possuiCaractereControle(texto) {
+  for (let i = 0; i < texto.length; i += 1) {
+    const codigo = texto.charCodeAt(i);
+    if (codigo <= 31 || codigo === 127) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function obterDestinoSeguro(origem) {
   const caminho = origem?.pathname;
   if (
     typeof caminho === 'string' &&
     caminho.startsWith('/') &&
     !caminho.startsWith('//') &&
-    caminho !== '/login' &&
-    caminho !== '/cadastro'
+    !caminho.startsWith('/\\') &&
+    !possuiCaractereControle(caminho) &&
+    !/^\/(login|cadastro)(\/|$)/.test(caminho)
   ) {
-    return `${caminho}${origem.search || ''}${origem.hash || ''}`;
+    const busca = typeof origem.search === 'string' ? origem.search : '';
+    const ancora = typeof origem.hash === 'string' ? origem.hash : '';
+    return `${caminho}${busca}${ancora}`;
   }
   return '/';
 }
@@ -66,6 +81,9 @@ export default function LoginPage() {
 
   async function lidarComSubmissao(evento) {
     evento.preventDefault();
+    if (enviando) {
+      return;
+    }
     setErroGeral('');
     setMensagemSucesso('');
 
@@ -82,10 +100,12 @@ export default function LoginPage() {
       await entrar({ email: normalizarEmail(email), senha });
       navigate(destino, { replace: true });
     } catch (erro) {
-      if (erro instanceof ErroApi && erro.status === 400 && erro.campos?.length > 0) {
-        const camposMapeados = mapearErrosCamposApi(erro.campos);
-        setErrosCampos(camposMapeados);
-        if (Object.keys(camposMapeados).length === 0) {
+      if (erro instanceof ErroApi && erro.status === 400 && Array.isArray(erro.campos)) {
+        const { erros, naoMapeados } = mapearErrosCamposApi(erro.campos, CAMPOS_LOGIN);
+        setErrosCampos(erros);
+        if (naoMapeados.length > 0) {
+          setErroGeral(naoMapeados.join(' '));
+        } else if (Object.keys(erros).length === 0) {
           setErroGeral(obterMensagemErroAutenticacao(erro, 'Dados de acesso inválidos.'));
         }
       } else {

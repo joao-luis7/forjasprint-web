@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ErroApi,
   limparTokenSessao,
@@ -9,9 +9,14 @@ import {
 import { ContextoSessao } from './contextoSessao.js';
 import { normalizarEmail } from './validacaoAutenticacao.js';
 
+function usuarioValido(usuario) {
+  return Boolean(usuario && typeof usuario === 'object' && usuario.id != null);
+}
+
 export default function SessaoProvider({ children }) {
   const [usuario, setUsuario] = useState(null);
   const [carregandoSessao, setCarregandoSessao] = useState(() => Boolean(obterTokenSessao()));
+  const versaoSessaoRef = useRef(0);
 
   useEffect(() => {
     const token = obterTokenSessao();
@@ -20,15 +25,22 @@ export default function SessaoProvider({ children }) {
     }
 
     let ativo = true;
+    const versaoInicial = versaoSessaoRef.current;
 
     requisitarApi('/autenticacao/eu', { autenticado: true })
       .then((perfil) => {
-        if (ativo) {
-          setUsuario(perfil);
+        if (!ativo || versaoSessaoRef.current !== versaoInicial) {
+          return;
         }
+        if (!usuarioValido(perfil)) {
+          limparTokenSessao();
+          setUsuario(null);
+          return;
+        }
+        setUsuario(perfil);
       })
       .catch((erro) => {
-        if (!ativo) {
+        if (!ativo || versaoSessaoRef.current !== versaoInicial) {
           return;
         }
         if (erro instanceof ErroApi && erro.status === 401) {
@@ -37,7 +49,7 @@ export default function SessaoProvider({ children }) {
         setUsuario(null);
       })
       .finally(() => {
-        if (ativo) {
+        if (ativo && versaoSessaoRef.current === versaoInicial) {
           setCarregandoSessao(false);
         }
       });
@@ -57,8 +69,18 @@ export default function SessaoProvider({ children }) {
       },
     });
 
+    if (
+      typeof resposta?.token !== 'string' ||
+      resposta.token.length === 0 ||
+      !usuarioValido(resposta?.usuario)
+    ) {
+      throw new Error('Resposta de autenticação inválida recebida do servidor.');
+    }
+
+    versaoSessaoRef.current += 1;
     salvarTokenSessao(resposta.token);
     setUsuario(resposta.usuario);
+    setCarregandoSessao(false);
     return resposta.usuario;
   }, []);
 
@@ -75,8 +97,10 @@ export default function SessaoProvider({ children }) {
   }, []);
 
   const sair = useCallback(() => {
+    versaoSessaoRef.current += 1;
     limparTokenSessao();
     setUsuario(null);
+    setCarregandoSessao(false);
   }, []);
 
   const valor = useMemo(

@@ -11,6 +11,8 @@ import {
 } from '../components/validacaoAutenticacao.js';
 import '../assets/css/autenticacao.css';
 
+const CAMPOS_CADASTRO = ['nome', 'email', 'senha'];
+
 export default function CadastroPage() {
   const { autenticado, carregandoSessao, cadastrar } = useSessao();
   const navigate = useNavigate();
@@ -47,6 +49,9 @@ export default function CadastroPage() {
 
   async function lidarComSubmissao(evento) {
     evento.preventDefault();
+    if (enviando) {
+      return;
+    }
     setErroGeral('');
 
     const errosValidacao = validarCadastro({ nome, email, senha });
@@ -73,10 +78,12 @@ export default function CadastroPage() {
         setErrosCampos({
           email: erro.message || 'Já existe uma conta cadastrada com este e-mail.',
         });
-      } else if (erro instanceof ErroApi && erro.status === 400 && erro.campos?.length > 0) {
-        const camposMapeados = mapearErrosCamposApi(erro.campos);
-        setErrosCampos(camposMapeados);
-        if (Object.keys(camposMapeados).length === 0) {
+      } else if (erro instanceof ErroApi && erro.status === 400 && Array.isArray(erro.campos)) {
+        const { erros, naoMapeados } = mapearErrosCamposApi(erro.campos, CAMPOS_CADASTRO);
+        setErrosCampos(erros);
+        if (naoMapeados.length > 0) {
+          setErroGeral(naoMapeados.join(' '));
+        } else if (Object.keys(erros).length === 0) {
           setErroGeral(obterMensagemErroAutenticacao(erro, 'Revise os dados informados.'));
         }
       } else {

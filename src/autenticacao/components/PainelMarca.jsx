@@ -43,7 +43,7 @@ export default function PainelMarca() {
       </div>
 
       <footer className="marca-rodape">
-        <span className="marca-rodape-mono">v1.0-mvp • AES-256-GCM Vault</span>
+        <span className="marca-rodape-mono">v1.0-mvp • Cofre AES-256-GCM</span>
         <span className="marca-rodape-texto">ForjaSprint Engenharia de Produto</span>
       </footer>
     </aside>

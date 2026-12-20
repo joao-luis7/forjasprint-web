@@ -53,22 +53,48 @@ export function validarCadastro({ nome, email, senha }) {
   return erros;
 }
 
-export function mapearErrosCamposApi(campos = []) {
+export function mapearErrosCamposApi(campos, camposPermitidos = []) {
   const erros = {};
+  const naoMapeados = [];
+
+  if (!Array.isArray(campos)) {
+    return { erros, naoMapeados };
+  }
+
+  const permitidos = new Set(camposPermitidos);
+
   for (const item of campos) {
-    if (item?.campo && item?.mensagem && !erros[item.campo]) {
-      erros[item.campo] = item.mensagem;
+    if (!item?.mensagem) {
+      continue;
+    }
+    if (item.campo && (permitidos.size === 0 || permitidos.has(item.campo))) {
+      if (!erros[item.campo]) {
+        erros[item.campo] = item.mensagem;
+      }
+    } else {
+      naoMapeados.push(item.mensagem);
     }
   }
-  return erros;
+
+  return { erros, naoMapeados };
+}
+
+function ehErroRede(erro) {
+  return (
+    erro instanceof TypeError &&
+    /fetch|network|load failed/i.test(erro.message || '')
+  );
 }
 
 export function obterMensagemErroAutenticacao(erro, mensagemPadrao) {
   if (erro instanceof ErroApi) {
     return erro.message || mensagemPadrao;
   }
-  if (erro instanceof TypeError) {
+  if (ehErroRede(erro)) {
     return 'Não foi possível conectar ao servidor. Verifique se a API está em execução e tente novamente.';
+  }
+  if (erro instanceof Error && erro.message) {
+    return erro.message;
   }
   return mensagemPadrao;
 }
