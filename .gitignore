@@ -31,3 +31,4 @@ dist-ssr
 
 # Local SDD Specs (nao versionar no Git)
 spec/
+second-brain/

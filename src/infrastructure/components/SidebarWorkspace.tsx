@@ -6,20 +6,27 @@ interface UsuarioResumoSidebar {
   email: string;
 }
 
+interface StatusByokSidebar {
+  conectado: boolean;
+  descricao?: string;
+}
+
 interface SidebarWorkspaceProps {
   rotaAtiva: 'configuracoes-ia' | 'projetos' | 'mcp';
   usuario: UsuarioResumoSidebar | null;
   onSair: () => void;
+  statusByok?: StatusByokSidebar;
 }
 
 /**
  * Sidebar compartilhada do workspace autenticado (Design System Carvao Neutro + Menta Eletrica).
- * Componente desacoplado de modulos de dominio: recebe usuario e acao de saida via props.
+ * Componente desacoplado de modulos de dominio: recebe usuario, status opcional BYOK e acao de saida via props.
  */
 export default function SidebarWorkspace({
   rotaAtiva,
   usuario,
   onSair,
+  statusByok,
 }: SidebarWorkspaceProps) {
   return (
     <aside className="sidebar-workspace" aria-label="Menu do workspace">
@@ -35,13 +42,10 @@ export default function SidebarWorkspace({
       </div>
 
       <nav className="sidebar-navegacao" aria-label="Navegação principal">
-        <button
-          type="button"
-          disabled
-          className={`sidebar-item sidebar-item-desabilitado${
-            rotaAtiva === 'projetos' ? ' sidebar-item-ativo' : ''
-          }`}
-          title="Disponível em breve (PB-03)"
+        <NavLink
+          to="/projetos"
+          className={`sidebar-item${rotaAtiva === 'projetos' ? ' sidebar-item-ativo' : ''}`}
+          aria-current={rotaAtiva === 'projetos' ? 'page' : undefined}
         >
           <svg
             className="sidebar-icone"
@@ -56,8 +60,7 @@ export default function SidebarWorkspace({
             <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
           </svg>
           <span>Projetos</span>
-          <span className="sidebar-etiqueta-breve">Breve</span>
-        </button>
+        </NavLink>
 
         <NavLink
           to="/configuracoes-ia"
@@ -77,6 +80,13 @@ export default function SidebarWorkspace({
             <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777Zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
           </svg>
           <span>IA (BYOK)</span>
+          {statusByok?.conectado ? (
+            <span
+              className="sidebar-indicador-byok"
+              title={statusByok.descricao ?? 'Provedor BYOK conectado'}
+              aria-label={statusByok.descricao ?? 'Provedor BYOK conectado'}
+            />
+          ) : null}
         </NavLink>
 
         <button
