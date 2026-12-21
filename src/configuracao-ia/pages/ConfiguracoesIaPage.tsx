@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSessao } from '../../autenticacao/services/contexto-sessao.ts';
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
 import SidebarWorkspace from '../../infrastructure/components/SidebarWorkspace.tsx';
@@ -22,7 +22,7 @@ import '../assets/css/configuracao-ia.css';
  * Pagina principal do Cofre BYOK (PB-02): listagem, cadastro, rotacao, padrao, teste e soft delete.
  */
 export default function ConfiguracoesIaPage() {
-  const { sair } = useSessao();
+  const { usuario, sair } = useSessao();
 
   const [configuracoes, setConfiguracoes] = useState<ConfiguracaoIaResponse[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -39,40 +39,25 @@ export default function ConfiguracoesIaPage() {
   const [definindoPadraoId, setDefinindoPadraoId] = useState<number | null>(null);
   const [inativando, setInativando] = useState(false);
 
-  const carregarConfiguracoes = useCallback(async () => {
-    setCarregando(true);
-    setErroLista(null);
+  const versaoCargaRef = useRef(0);
+  const idsInativadosRef = useRef<Set<number>>(new Set());
 
-    try {
-      const lista = await listarConfiguracoesIa();
-      setConfiguracoes(Array.isArray(lista) ? lista : []);
-    } catch (erro) {
-      if (erro instanceof ErroApi && erro.status === 401) {
-        sair();
-        return;
+  const recarregarConfiguracoes = useCallback(
+    async (exibirCarregamento = false) => {
+      const versaoAtual = ++versaoCargaRef.current;
+      if (exibirCarregamento) {
+        setCarregando(true);
       }
-      setErroLista(
-        obterMensagemErroConfiguracaoIa(
-          erro,
-          'Não foi possível carregar suas configurações de IA.'
-        )
-      );
-    } finally {
-      setCarregando(false);
-    }
-  }, [sair]);
+      setErroLista(null);
 
-  useEffect(() => {
-    let ativo = true;
-
-    async function inicializar() {
       try {
         const lista = await listarConfiguracoesIa();
-        if (ativo) {
-          setConfiguracoes(Array.isArray(lista) ? lista : []);
+        if (versaoAtual !== versaoCargaRef.current) {
+          return;
         }
+        setConfiguracoes(Array.isArray(lista) ? lista : []);
       } catch (erro) {
-        if (!ativo) {
+        if (versaoAtual !== versaoCargaRef.current) {
           return;
         }
         if (erro instanceof ErroApi && erro.status === 401) {
@@ -86,7 +71,40 @@ export default function ConfiguracoesIaPage() {
           )
         );
       } finally {
-        if (ativo) {
+        if (versaoAtual === versaoCargaRef.current) {
+          setCarregando(false);
+        }
+      }
+    },
+    [sair]
+  );
+
+  useEffect(() => {
+    let ativo = true;
+    const versaoAtual = ++versaoCargaRef.current;
+
+    async function inicializar() {
+      try {
+        const lista = await listarConfiguracoesIa();
+        if (ativo && versaoAtual === versaoCargaRef.current) {
+          setConfiguracoes(Array.isArray(lista) ? lista : []);
+        }
+      } catch (erro) {
+        if (!ativo || versaoAtual !== versaoCargaRef.current) {
+          return;
+        }
+        if (erro instanceof ErroApi && erro.status === 401) {
+          sair();
+          return;
+        }
+        setErroLista(
+          obterMensagemErroConfiguracaoIa(
+            erro,
+            'Não foi possível carregar suas configurações de IA.'
+          )
+        );
+      } finally {
+        if (ativo && versaoAtual === versaoCargaRef.current) {
           setCarregando(false);
         }
       }
@@ -98,6 +116,15 @@ export default function ConfiguracoesIaPage() {
     };
   }, [sair]);
 
+  const fecharModal = useCallback(() => {
+    setModalAberto(false);
+    setConfiguracaoEmEdicao(null);
+  }, []);
+
+  const cancelarInativacao = useCallback(() => {
+    setConfiguracaoParaInativar(null);
+  }, []);
+
   function abrirModalNovo() {
     setConfiguracaoEmEdicao(null);
     setModalAberto(true);
@@ -108,14 +135,17 @@ export default function ConfiguracoesIaPage() {
     setModalAberto(true);
   }
 
-  function fecharModal() {
-    setModalAberto(false);
-    setConfiguracaoEmEdicao(null);
-  }
-
-  async function aoSalvarModal() {
+  async function aoSalvarModal(idEditado?: number) {
     fecharModal();
-    await carregarConfiguracoes();
+    if (idEditado !== undefined) {
+      // Remove status stale de teste quando chave/modelo/URL do provedor e alterado.
+      setResultadosTeste((anterior) => {
+        const proximo = { ...anterior };
+        delete proximo[idEditado];
+        return proximo;
+      });
+    }
+    await recarregarConfiguracoes(false);
   }
 
   async function aoTestar(id: number) {
@@ -124,6 +154,9 @@ export default function ConfiguracoesIaPage() {
 
     try {
       const resultado = await testarConfiguracaoIa(id);
+      if (idsInativadosRef.current.has(id)) {
+        return;
+      }
       setResultadosTeste((anterior) => ({
         ...anterior,
         [id]: {
@@ -133,6 +166,9 @@ export default function ConfiguracoesIaPage() {
         },
       }));
     } catch (erro) {
+      if (idsInativadosRef.current.has(id)) {
+        return;
+      }
       if (erro instanceof ErroApi && erro.status === 401) {
         sair();
         return;
@@ -149,7 +185,14 @@ export default function ConfiguracoesIaPage() {
         },
       }));
     } finally {
-      setTestandoIds((anterior) => ({ ...anterior, [id]: false }));
+      setTestandoIds((anterior) => {
+        if (idsInativadosRef.current.has(id)) {
+          const proximo = { ...anterior };
+          delete proximo[id];
+          return proximo;
+        }
+        return { ...anterior, [id]: false };
+      });
     }
   }
 
@@ -159,7 +202,7 @@ export default function ConfiguracoesIaPage() {
 
     try {
       await definirConfiguracaoIaPadrao(id);
-      await carregarConfiguracoes();
+      await recarregarConfiguracoes(false);
     } catch (erro) {
       if (erro instanceof ErroApi && erro.status === 401) {
         sair();
@@ -187,13 +230,14 @@ export default function ConfiguracoesIaPage() {
     try {
       const id = configuracaoParaInativar.id;
       await inativarConfiguracaoIa(id);
+      idsInativadosRef.current.add(id);
       setConfiguracaoParaInativar(null);
       setResultadosTeste((anterior) => {
         const proximo = { ...anterior };
         delete proximo[id];
         return proximo;
       });
-      await carregarConfiguracoes();
+      await recarregarConfiguracoes(false);
     } catch (erro) {
       if (erro instanceof ErroApi && erro.status === 401) {
         sair();
@@ -213,7 +257,7 @@ export default function ConfiguracoesIaPage() {
 
   return (
     <div className="layout-workspace">
-      <SidebarWorkspace rotaAtiva="configuracoes-ia" />
+      <SidebarWorkspace rotaAtiva="configuracoes-ia" usuario={usuario} onSair={sair} />
 
       <div className="workspace-conteudo">
         <main className="byok-main">
@@ -257,7 +301,7 @@ export default function ConfiguracoesIaPage() {
               <button
                 type="button"
                 className="byok-btn-secundario"
-                onClick={() => void carregarConfiguracoes()}
+                onClick={() => void recarregarConfiguracoes(configuracoes.length === 0)}
               >
                 Tentar novamente
               </button>
@@ -283,7 +327,7 @@ export default function ConfiguracoesIaPage() {
                 Adicionar primeiro provedor
               </button>
             </section>
-          ) : (
+          ) : configuracoes.length > 0 ? (
             <section aria-label="Provedores de IA configurados" className="byok-lista">
               {configuracoes.map((configuracao) => (
                 <CartaoProvedorIa
@@ -299,7 +343,7 @@ export default function ConfiguracoesIaPage() {
                 />
               ))}
             </section>
-          )}
+          ) : null}
         </main>
       </div>
 
@@ -316,7 +360,7 @@ export default function ConfiguracoesIaPage() {
         <ModalConfirmacaoInativacao
           configuracao={configuracaoParaInativar}
           inativando={inativando}
-          onCancelar={() => setConfiguracaoParaInativar(null)}
+          onCancelar={cancelarInativacao}
           onConfirmar={() => void confirmarInativacao()}
         />
       ) : null}

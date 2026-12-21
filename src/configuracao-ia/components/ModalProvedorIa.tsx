@@ -1,4 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
 import {
   atualizarConfiguracaoIa,
@@ -21,9 +27,12 @@ import {
 interface ModalProvedorIaProps {
   configuracaoEmEdicao: ConfiguracaoIaResponse | null;
   onFechar: () => void;
-  onSalvo: () => Promise<void> | void;
+  onSalvo: (idEditado?: number) => Promise<void> | void;
   onSessaoExpirada: () => void;
 }
+
+const SELETOR_FOCAVEIS =
+  'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Modal adaptativo para cadastro e edicao/rotacao de provedor no Cofre BYOK.
@@ -35,6 +44,10 @@ export default function ModalProvedorIa({
   onSessaoExpirada,
 }: ModalProvedorIaProps) {
   const modoEdicao = configuracaoEmEdicao !== null;
+  const dialogRef = useRef<HTMLElement>(null);
+  const inputModeloRef = useRef<HTMLInputElement>(null);
+  const pillRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const salvandoRef = useRef(false);
 
   const [provedor, setProvedor] = useState<ProvedorIa>(
     configuracaoEmEdicao?.provedor ?? 'GEMINI'
@@ -53,32 +66,90 @@ export default function ModalProvedorIa({
   const [salvando, setSalvando] = useState(false);
 
   const ehOllama = provedor === 'OLLAMA';
+  const provedorAlterado = modoEdicao && provedor !== configuracaoEmEdicao.provedor;
+  const chaveObrigatoria = !ehOllama && (!modoEdicao || provedorAlterado);
   const metadados = MAPA_PROVEDORES_IA[provedor];
 
   useEffect(() => {
+    salvandoRef.current = salvando;
+  }, [salvando]);
+
+  useEffect(() => {
+    const focoAnterior = document.activeElement as HTMLElement | null;
+    inputModeloRef.current?.focus();
+
     function aoPressionarTecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape' && !salvando) {
+      if (evento.key === 'Escape' && !salvandoRef.current) {
         onFechar();
+        return;
+      }
+
+      if (evento.key !== 'Tab' || !dialogRef.current) {
+        return;
+      }
+
+      const focaveis = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(SELETOR_FOCAVEIS)
+      ).filter((el) => el.offsetParent !== null);
+
+      if (focaveis.length === 0) {
+        return;
+      }
+
+      const primeiro = focaveis[0];
+      const ultimo = focaveis[focaveis.length - 1];
+
+      if (evento.shiftKey && document.activeElement === primeiro) {
+        evento.preventDefault();
+        ultimo.focus();
+      } else if (!evento.shiftKey && document.activeElement === ultimo) {
+        evento.preventDefault();
+        primeiro.focus();
       }
     }
 
     document.addEventListener('keydown', aoPressionarTecla);
-    return () => document.removeEventListener('keydown', aoPressionarTecla);
-  }, [onFechar, salvando]);
+    return () => {
+      document.removeEventListener('keydown', aoPressionarTecla);
+      focoAnterior?.focus();
+    };
+  }, [onFechar]);
 
   function selecionarProvedor(novoProvedor: ProvedorIa) {
+    if (novoProvedor === provedor) {
+      return;
+    }
     setProvedor(novoProvedor);
+    setChaveApi('');
     setErrosCampos({});
     setErroGeral(null);
     setMostrarChave(false);
   }
 
+  function aoNavegarProvedores(evento: ReactKeyboardEvent<HTMLDivElement>) {
+    const teclas = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp'];
+    if (!teclas.includes(evento.key)) {
+      return;
+    }
+    evento.preventDefault();
+    const indiceAtual = CATALOGO_PROVEDORES_IA.findIndex((item) => item.id === provedor);
+    const avanco = evento.key === 'ArrowRight' || evento.key === 'ArrowDown' ? 1 : -1;
+    const proximoIndice =
+      (indiceAtual + avanco + CATALOGO_PROVEDORES_IA.length) % CATALOGO_PROVEDORES_IA.length;
+    const proximo = CATALOGO_PROVEDORES_IA[proximoIndice];
+    selecionarProvedor(proximo.id);
+    pillRefs.current[proximoIndice]?.focus();
+  }
+
   async function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (salvando) {
+      return;
+    }
     setErroGeral(null);
 
     const dados = { provedor, modeloPadrao, urlBase, chaveApi, padraoWorkspace };
-    const errosLocais = validarFormularioProvedorIa(dados, modoEdicao);
+    const errosLocais = validarFormularioProvedorIa(dados, chaveObrigatoria);
 
     if (Object.keys(errosLocais).length > 0) {
       setErrosCampos(errosLocais);
@@ -97,7 +168,7 @@ export default function ModalProvedorIa({
       }
       // Limpa imediatamente a chave pura do estado de memoria apos o envio.
       setChaveApi('');
-      await onSalvo();
+      await onSalvo(configuracaoEmEdicao?.id);
     } catch (erro) {
       if (erro instanceof ErroApi && erro.status === 401) {
         setChaveApi('');
@@ -108,8 +179,10 @@ export default function ModalProvedorIa({
       if (erro instanceof ErroApi && erro.status === 400) {
         const { erros, naoMapeados } = mapearErrosCamposApiIa(erro.campos);
         setErrosCampos(erros);
-        if (naoMapeados.length > 0 || Object.keys(erros).length === 0) {
-          setErroGeral(naoMapeados[0] ?? erro.message);
+        if (naoMapeados.length > 0) {
+          setErroGeral(naoMapeados.join(' '));
+        } else if (Object.keys(erros).length === 0) {
+          setErroGeral(erro.message);
         }
         return;
       }
@@ -135,6 +208,7 @@ export default function ModalProvedorIa({
       }}
     >
       <section
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="byok-modal-titulo"
@@ -181,15 +255,20 @@ export default function ModalProvedorIa({
               role="radiogroup"
               aria-label="Selecionar provedor de IA"
               className="byok-provedores-grade"
+              onKeyDown={aoNavegarProvedores}
             >
-              {CATALOGO_PROVEDORES_IA.map((item) => {
+              {CATALOGO_PROVEDORES_IA.map((item, indice) => {
                 const ativo = item.id === provedor;
                 return (
                   <button
                     key={item.id}
+                    ref={(el) => {
+                      pillRefs.current[indice] = el;
+                    }}
                     type="button"
                     role="radio"
                     aria-checked={ativo}
+                    tabIndex={ativo ? 0 : -1}
                     className={`byok-pill-provedor${ativo ? ' byok-pill-provedor-ativa' : ''}`}
                     onClick={() => selecionarProvedor(item.id)}
                   >
@@ -198,6 +277,11 @@ export default function ModalProvedorIa({
                 );
               })}
             </div>
+            {errosCampos.provedor ? (
+              <span className="byok-erro-campo" role="alert">
+                {errosCampos.provedor}
+              </span>
+            ) : null}
           </div>
 
           <div className="byok-campo">
@@ -205,6 +289,7 @@ export default function ModalProvedorIa({
               Modelo padrão
             </label>
             <input
+              ref={inputModeloRef}
               id="byok-modelo"
               type="text"
               value={modeloPadrao}
@@ -212,6 +297,7 @@ export default function ModalProvedorIa({
               autoComplete="off"
               className={`byok-input${errosCampos.modeloPadrao ? ' byok-input-erro' : ''}`}
               aria-invalid={Boolean(errosCampos.modeloPadrao)}
+              aria-describedby={errosCampos.modeloPadrao ? 'byok-modelo-erro' : undefined}
               onChange={(evento) => {
                 setModeloPadrao(evento.target.value);
                 if (errosCampos.modeloPadrao) {
@@ -220,7 +306,7 @@ export default function ModalProvedorIa({
               }}
             />
             {errosCampos.modeloPadrao ? (
-              <span className="byok-erro-campo" role="alert">
+              <span id="byok-modelo-erro" className="byok-erro-campo" role="alert">
                 {errosCampos.modeloPadrao}
               </span>
             ) : null}
@@ -239,6 +325,7 @@ export default function ModalProvedorIa({
                 autoComplete="off"
                 className={`byok-input${errosCampos.urlBase ? ' byok-input-erro' : ''}`}
                 aria-invalid={Boolean(errosCampos.urlBase)}
+                aria-describedby="byok-url-base-info"
                 onChange={(evento) => {
                   setUrlBase(evento.target.value);
                   if (errosCampos.urlBase) {
@@ -247,18 +334,20 @@ export default function ModalProvedorIa({
                 }}
               />
               {errosCampos.urlBase ? (
-                <span className="byok-erro-campo" role="alert">
+                <span id="byok-url-base-info" className="byok-erro-campo" role="alert">
                   {errosCampos.urlBase}
                 </span>
               ) : (
-                <p className="byok-ajuda">Endereço do servidor Ollama local ou remoto.</p>
+                <p id="byok-url-base-info" className="byok-ajuda">
+                  Endereço do servidor Ollama local ou remoto.
+                </p>
               )}
             </div>
           ) : null}
 
           <div className="byok-campo">
             <label htmlFor="byok-chave-api" className="byok-label">
-              {ehOllama || modoEdicao ? 'Chave de API (opcional)' : 'Chave de API'}
+              {chaveObrigatoria ? 'Chave de API' : 'Chave de API (opcional)'}
             </label>
             <div className="byok-input-wrapper">
               <input
@@ -266,7 +355,7 @@ export default function ModalProvedorIa({
                 type={mostrarChave ? 'text' : 'password'}
                 value={chaveApi}
                 placeholder={
-                  modoEdicao && !ehOllama
+                  modoEdicao && !ehOllama && !provedorAlterado
                     ? 'Deixe em branco para manter a chave atual'
                     : metadados.chavePlaceholder
                 }
@@ -275,6 +364,7 @@ export default function ModalProvedorIa({
                   errosCampos.chaveApi ? ' byok-input-erro' : ''
                 }`}
                 aria-invalid={Boolean(errosCampos.chaveApi)}
+                aria-describedby="byok-chave-api-info"
                 onChange={(evento) => {
                   setChaveApi(evento.target.value);
                   if (errosCampos.chaveApi) {
@@ -325,14 +415,14 @@ export default function ModalProvedorIa({
               </button>
             </div>
             {errosCampos.chaveApi ? (
-              <span className="byok-erro-campo" role="alert">
+              <span id="byok-chave-api-info" className="byok-erro-campo" role="alert">
                 {errosCampos.chaveApi}
               </span>
             ) : (
-              <p className="byok-ajuda">
+              <p id="byok-chave-api-info" className="byok-ajuda">
                 {ehOllama
                   ? 'Opcional para Ollama local. Se informada, será cifrada em AES-256-GCM.'
-                  : modoEdicao
+                  : modoEdicao && !provedorAlterado
                     ? 'Preencha apenas se quiser rotacionar a chave atual. Cifrada em AES-256-GCM.'
                     : 'Criptografada em AES-256-GCM. A chave pura nunca é exibida novamente.'}
               </p>
@@ -340,7 +430,11 @@ export default function ModalProvedorIa({
           </div>
 
           <div className="byok-switch-linha">
-            <span id="byok-padrao-label" className="byok-switch-label">
+            <span
+              id="byok-padrao-label"
+              className="byok-switch-label"
+              onClick={() => setPadraoWorkspace((atual) => !atual)}
+            >
               Definir como provedor padrão do workspace
             </span>
             <button

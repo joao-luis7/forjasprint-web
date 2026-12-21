@@ -17,14 +17,21 @@ export interface ResultadoMapeamentoErrosIa {
   naoMapeados: string[];
 }
 
-const REGEX_URL_HTTP = /^https?:\/\/.+/i;
+function ehUrlHttpValida(valor: string): boolean {
+  try {
+    const url = new URL(valor);
+    return (url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Valida os campos do formulario adaptativo de provedor de IA antes da requisicao HTTP.
  */
 export function validarFormularioProvedorIa(
   dados: DadosFormularioProvedorIa,
-  modoEdicao: boolean
+  chaveObrigatoria: boolean
 ): MapaErrosCamposIa {
   const erros: MapaErrosCamposIa = {};
   const modeloNormalizado = dados.modeloPadrao.trim();
@@ -40,12 +47,12 @@ export function validarFormularioProvedorIa(
   if (dados.provedor === 'OLLAMA') {
     if (!urlNormalizada) {
       erros.urlBase = 'URL base é obrigatória para Ollama.';
-    } else if (!REGEX_URL_HTTP.test(urlNormalizada)) {
+    } else if (!ehUrlHttpValida(urlNormalizada)) {
       erros.urlBase = 'Informe uma URL válida iniciando com http:// ou https://.';
-    } else if (urlNormalizada.length > 255) {
-      erros.urlBase = 'URL base deve ter no máximo 255 caracteres.';
+    } else if (urlNormalizada.length > 500) {
+      erros.urlBase = 'URL base deve ter no máximo 500 caracteres.';
     }
-  } else if (!modoEdicao && !chaveNormalizada) {
+  } else if (chaveObrigatoria && !chaveNormalizada) {
     erros.chaveApi = 'Chave de API é obrigatória para este provedor.';
   }
 
@@ -103,10 +110,6 @@ export function mapearErrosCamposApiIa(
   return { erros, naoMapeados };
 }
 
-function ehErroRede(erro: unknown): boolean {
-  return erro instanceof TypeError && /fetch|network|load failed/i.test(erro.message || '');
-}
-
 /**
  * Extrai mensagem amigavel para erros HTTP (incluindo 422 e 502 do teste) ou falha de rede.
  */
@@ -114,7 +117,7 @@ export function obterMensagemErroConfiguracaoIa(erro: unknown, mensagemPadrao: s
   if (erro instanceof ErroApi) {
     return erro.message || mensagemPadrao;
   }
-  if (ehErroRede(erro)) {
+  if (erro instanceof TypeError) {
     return 'Não foi possível conectar ao servidor. Verifique se a API está em execução.';
   }
   if (erro instanceof Error && erro.message) {

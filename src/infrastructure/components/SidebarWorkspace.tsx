@@ -1,17 +1,26 @@
 import { NavLink } from 'react-router-dom';
-import { useSessao } from '../../autenticacao/services/contexto-sessao.ts';
 import './sidebar-workspace.css';
+
+interface UsuarioResumoSidebar {
+  nome: string;
+  email: string;
+}
 
 interface SidebarWorkspaceProps {
   rotaAtiva: 'configuracoes-ia' | 'projetos' | 'mcp';
+  usuario: UsuarioResumoSidebar | null;
+  onSair: () => void;
 }
 
 /**
  * Sidebar compartilhada do workspace autenticado (Design System Carvao Neutro + Menta Eletrica).
+ * Componente desacoplado de modulos de dominio: recebe usuario e acao de saida via props.
  */
-export default function SidebarWorkspace({ rotaAtiva }: SidebarWorkspaceProps) {
-  const { usuario, sair } = useSessao();
-
+export default function SidebarWorkspace({
+  rotaAtiva,
+  usuario,
+  onSair,
+}: SidebarWorkspaceProps) {
   return (
     <aside className="sidebar-workspace" aria-label="Menu do workspace">
       <div className="sidebar-cabecalho">
@@ -26,11 +35,12 @@ export default function SidebarWorkspace({ rotaAtiva }: SidebarWorkspaceProps) {
       </div>
 
       <nav className="sidebar-navegacao" aria-label="Navegação principal">
-        <span
+        <button
+          type="button"
+          disabled
           className={`sidebar-item sidebar-item-desabilitado${
             rotaAtiva === 'projetos' ? ' sidebar-item-ativo' : ''
           }`}
-          aria-disabled="true"
           title="Disponível em breve (PB-03)"
         >
           <svg
@@ -47,7 +57,7 @@ export default function SidebarWorkspace({ rotaAtiva }: SidebarWorkspaceProps) {
           </svg>
           <span>Projetos</span>
           <span className="sidebar-etiqueta-breve">Breve</span>
-        </span>
+        </button>
 
         <NavLink
           to="/configuracoes-ia"
@@ -69,11 +79,12 @@ export default function SidebarWorkspace({ rotaAtiva }: SidebarWorkspaceProps) {
           <span>IA (BYOK)</span>
         </NavLink>
 
-        <span
+        <button
+          type="button"
+          disabled
           className={`sidebar-item sidebar-item-desabilitado${
             rotaAtiva === 'mcp' ? ' sidebar-item-ativo' : ''
           }`}
-          aria-disabled="true"
           title="Disponível na Faixa 2 (Servidor MCP)"
         >
           <svg
@@ -93,7 +104,7 @@ export default function SidebarWorkspace({ rotaAtiva }: SidebarWorkspaceProps) {
           </svg>
           <span>MCP</span>
           <span className="sidebar-etiqueta-breve">Breve</span>
-        </span>
+        </button>
       </nav>
 
       <div className="sidebar-rodape">
@@ -101,7 +112,7 @@ export default function SidebarWorkspace({ rotaAtiva }: SidebarWorkspaceProps) {
           <span className="sidebar-usuario-nome">{usuario?.nome ?? 'Criador'}</span>
           <span className="sidebar-usuario-email">{usuario?.email ?? ''}</span>
         </div>
-        <button type="button" className="sidebar-botao-sair" onClick={sair}>
+        <button type="button" className="sidebar-botao-sair" onClick={onSair}>
           <svg
             width="14"
             height="14"

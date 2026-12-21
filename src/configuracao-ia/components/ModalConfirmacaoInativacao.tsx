@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   MAPA_PROVEDORES_IA,
   type ConfiguracaoIaResponse,
@@ -11,8 +11,11 @@ interface ModalConfirmacaoInativacaoProps {
   onConfirmar: () => void;
 }
 
+const SELETOR_FOCAVEIS =
+  'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 /**
- * Modal de confirmacao explicita antes de inativar (soft delete) uma configuracao de IA.
+ * Modal de confirmacao explicita antes de inativar uma configuracao de IA.
  */
 export default function ModalConfirmacaoInativacao({
   configuracao,
@@ -21,17 +24,54 @@ export default function ModalConfirmacaoInativacao({
   onConfirmar,
 }: ModalConfirmacaoInativacaoProps) {
   const metadados = MAPA_PROVEDORES_IA[configuracao.provedor];
+  const dialogRef = useRef<HTMLElement>(null);
+  const botaoCancelarRef = useRef<HTMLButtonElement>(null);
+  const inativandoRef = useRef(false);
 
   useEffect(() => {
+    inativandoRef.current = inativando;
+  }, [inativando]);
+
+  useEffect(() => {
+    const focoAnterior = document.activeElement as HTMLElement | null;
+    botaoCancelarRef.current?.focus();
+
     function aoPressionarTecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape' && !inativando) {
+      if (evento.key === 'Escape' && !inativandoRef.current) {
         onCancelar();
+        return;
+      }
+
+      if (evento.key !== 'Tab' || !dialogRef.current) {
+        return;
+      }
+
+      const focaveis = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(SELETOR_FOCAVEIS)
+      ).filter((el) => el.offsetParent !== null);
+
+      if (focaveis.length === 0) {
+        return;
+      }
+
+      const primeiro = focaveis[0];
+      const ultimo = focaveis[focaveis.length - 1];
+
+      if (evento.shiftKey && document.activeElement === primeiro) {
+        evento.preventDefault();
+        ultimo.focus();
+      } else if (!evento.shiftKey && document.activeElement === ultimo) {
+        evento.preventDefault();
+        primeiro.focus();
       }
     }
 
     document.addEventListener('keydown', aoPressionarTecla);
-    return () => document.removeEventListener('keydown', aoPressionarTecla);
-  }, [inativando, onCancelar]);
+    return () => {
+      document.removeEventListener('keydown', aoPressionarTecla);
+      focoAnterior?.focus();
+    };
+  }, [onCancelar]);
 
   return (
     <div
@@ -43,6 +83,7 @@ export default function ModalConfirmacaoInativacao({
       }}
     >
       <section
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="byok-inativar-titulo"
@@ -79,11 +120,12 @@ export default function ModalConfirmacaoInativacao({
         <p className="byok-modal-texto">
           Deseja inativar <strong>{metadados.nomeExibicao}</strong> (
           <span className="codigo-mono">{configuracao.modeloPadrao}</span>)? Ele será removido da
-          lista ativa do seu workspace, preservando o histórico no banco (soft delete).
+          lista ativa do seu workspace, mas o histórico será preservado.
         </p>
 
         <footer className="byok-modal-rodape">
           <button
+            ref={botaoCancelarRef}
             type="button"
             className="byok-btn-secundario byok-btn-modal-secundario"
             disabled={inativando}

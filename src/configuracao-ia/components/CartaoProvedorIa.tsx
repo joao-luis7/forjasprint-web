@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import {
   MAPA_PROVEDORES_IA,
   type ConfiguracaoIaResponse,
@@ -31,6 +31,8 @@ export default function CartaoProvedorIa({
 }: CartaoProvedorIaProps) {
   const [menuAberto, setMenuAberto] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const botaoMenuRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   const metadados = MAPA_PROVEDORES_IA[configuracao.provedor];
   const credencialExibida =
@@ -43,6 +45,9 @@ export default function CartaoProvedorIa({
       return;
     }
 
+    const primeiroItem = popoverRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
+    primeiroItem?.focus();
+
     function aoClicarFora(evento: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(evento.target as Node)) {
         setMenuAberto(false);
@@ -52,6 +57,7 @@ export default function CartaoProvedorIa({
     function aoPressionarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape') {
         setMenuAberto(false);
+        botaoMenuRef.current?.focus();
       }
     }
 
@@ -62,6 +68,25 @@ export default function CartaoProvedorIa({
       document.removeEventListener('keydown', aoPressionarTecla);
     };
   }, [menuAberto]);
+
+  function aoNavegarNoMenu(evento: ReactKeyboardEvent<HTMLDivElement>) {
+    if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') {
+      return;
+    }
+    const itens = Array.from(
+      popoverRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []
+    );
+    if (itens.length === 0) {
+      return;
+    }
+    evento.preventDefault();
+    const indiceAtual = itens.indexOf(document.activeElement as HTMLButtonElement);
+    const proximoIndice =
+      evento.key === 'ArrowDown'
+        ? (indiceAtual + 1) % itens.length
+        : (indiceAtual - 1 + itens.length) % itens.length;
+    itens[proximoIndice]?.focus();
+  }
 
   return (
     <article className="byok-card">
@@ -91,9 +116,11 @@ export default function CartaoProvedorIa({
               }`}
               aria-hidden="true"
             />
-            {resultadoTeste.status === 'sucesso'
-              ? `${resultadoTeste.latenciaMs ?? 0}ms • Conectado`
-              : resultadoTeste.mensagem}
+            <span className="byok-status-texto">
+              {resultadoTeste.status === 'sucesso'
+                ? `${resultadoTeste.latenciaMs ?? 0}ms • Conectado`
+                : resultadoTeste.mensagem}
+            </span>
           </span>
         ) : null}
 
@@ -119,6 +146,7 @@ export default function CartaoProvedorIa({
 
         <div className="byok-menu-container" ref={menuRef}>
           <button
+            ref={botaoMenuRef}
             type="button"
             className="byok-btn-icone"
             aria-label={`Mais ações para ${metadados.nomeExibicao}`}
@@ -134,7 +162,12 @@ export default function CartaoProvedorIa({
           </button>
 
           {menuAberto ? (
-            <div className="byok-menu-popover" role="menu">
+            <div
+              ref={popoverRef}
+              className="byok-menu-popover"
+              role="menu"
+              onKeyDown={aoNavegarNoMenu}
+            >
               <button
                 type="button"
                 role="menuitem"

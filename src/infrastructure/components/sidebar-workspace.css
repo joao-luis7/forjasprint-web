@@ -52,16 +52,19 @@
 }
 
 .sidebar-item {
+  width: auto;
   display: inline-flex;
   align-items: center;
   gap: var(--espaco-sm);
   padding: 8px 12px;
   border-radius: var(--raio-padrao);
+  font-family: var(--fonte-ui);
   font-size: 13px;
   font-weight: 500;
   line-height: 18px;
   color: var(--cor-texto-secundario);
   text-decoration: none;
+  text-align: left;
   border: 1px solid transparent;
   background: transparent;
   transition: background-color var(--transicao-estado), color var(--transicao-estado);
@@ -187,6 +190,7 @@
     position: sticky;
     top: 0;
     height: 100vh;
+    overflow-y: auto;
     border-bottom: none;
     border-right: 1px solid var(--cor-borda);
     padding: var(--espaco-lg);

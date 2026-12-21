@@ -171,10 +171,10 @@
   border-radius: var(--raio-padrao);
   border: 1px solid transparent;
   background-color: var(--cor-erro);
-  color: #ffffff;
+  color: #1c1c1c;
   font-family: var(--fonte-ui);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 18px;
   cursor: pointer;
   transition: opacity var(--transicao-estado);
@@ -264,11 +264,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
   font-family: var(--fonte-mono);
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
+}
+
+.byok-status-texto {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .byok-status-sucesso {
@@ -611,6 +619,7 @@
   font-size: 14px;
   line-height: 20px;
   color: var(--cor-texto);
+  cursor: pointer;
 }
 
 .byok-switch {
@@ -687,5 +696,10 @@
   .byok-card-acoes {
     flex-wrap: nowrap;
     flex-shrink: 0;
+    min-width: 0;
+  }
+
+  .byok-status-teste {
+    max-width: 260px;
   }
 }
