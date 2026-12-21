@@ -43,8 +43,8 @@ export function atualizarProjeto(
 /**
  * Arquiva logicamente (soft delete) um projeto do usuario sem exclusao fisica.
  */
-export function arquivarProjeto(id: number): Promise<null> {
-  return requisitarApi<null>(`${RECURSO_PROJETOS}/${id}/arquivar`, {
+export function arquivarProjeto(id: number): Promise<ProjetoResponse | null> {
+  return requisitarApi<ProjetoResponse | null>(`${RECURSO_PROJETOS}/${id}/arquivar`, {
     metodo: 'PATCH',
   });
 }

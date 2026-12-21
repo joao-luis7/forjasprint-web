@@ -83,6 +83,7 @@ export default function SidebarWorkspace({
           {statusByok?.conectado ? (
             <span
               className="sidebar-indicador-byok"
+              role="img"
               title={statusByok.descricao ?? 'Provedor BYOK conectado'}
               aria-label={statusByok.descricao ?? 'Provedor BYOK conectado'}
             />

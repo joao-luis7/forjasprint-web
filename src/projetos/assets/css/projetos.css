@@ -119,6 +119,11 @@
   border-color: var(--cor-primaria);
 }
 
+.projetos-busca-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .projetos-busca-limpar {
   position: absolute;
   right: 6px;
@@ -292,7 +297,7 @@
   line-height: 24px;
   letter-spacing: -0.15px;
   color: var(--cor-texto);
-  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .projetos-card-descricao {
@@ -331,7 +336,7 @@
   font-weight: 500;
   line-height: 16px;
   color: var(--cor-texto-secundario);
-  word-break: break-word;
+  overflow-wrap: break-word;
 }
 
 .projetos-card-rodape {
@@ -643,6 +648,7 @@
 
   .projetos-cabecalho-principal {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
   }

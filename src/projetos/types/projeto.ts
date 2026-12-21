@@ -10,15 +10,15 @@ export interface ReleaseResumoResponse {
 
 export interface ProjetoRequest {
   nome: string;
-  descricao: string;
-  stackDeclarada: string;
+  descricao: string | null;
+  stackDeclarada: string | null;
 }
 
 export interface ProjetoResponse {
   id: number;
   nome: string;
-  descricao: string;
-  stackDeclarada: string;
+  descricao: string | null;
+  stackDeclarada: string | null;
   status: StatusProjeto;
   releaseAtiva: ReleaseResumoResponse | null;
   criadoEm: string;

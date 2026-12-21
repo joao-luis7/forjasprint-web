@@ -28,26 +28,16 @@ export function validarFormularioProjeto(
 
   if (!nome) {
     erros.nome = 'Nome do projeto é obrigatório.';
-  } else if (nome.length < 2) {
-    erros.nome = 'Nome do projeto deve ter pelo menos 2 caracteres.';
   } else if (nome.length > 120) {
     erros.nome = 'Nome do projeto deve ter no máximo 120 caracteres.';
   }
 
-  if (!descricao) {
-    erros.descricao = 'Descrição é obrigatória.';
-  } else if (descricao.length < 5) {
-    erros.descricao = 'Descrição deve ter pelo menos 5 caracteres.';
-  } else if (descricao.length > 500) {
-    erros.descricao = 'Descrição deve ter no máximo 500 caracteres.';
+  if (descricao.length > 1000) {
+    erros.descricao = 'Descrição deve ter no máximo 1000 caracteres.';
   }
 
-  if (!stack) {
-    erros.stackDeclarada = 'Stack declarada é obrigatória.';
-  } else if (stack.length < 2) {
-    erros.stackDeclarada = 'Stack declarada deve ter pelo menos 2 caracteres.';
-  } else if (stack.length > 200) {
-    erros.stackDeclarada = 'Stack declarada deve ter no máximo 200 caracteres.';
+  if (stack.length > 300) {
+    erros.stackDeclarada = 'Stack declarada deve ter no máximo 300 caracteres.';
   }
 
   return erros;
@@ -55,12 +45,16 @@ export function validarFormularioProjeto(
 
 /**
  * Monta o payload estrito de ProjetoRequestDTO sem campo id (protecao contra mass assignment).
+ * Campos opcionais em branco sao normalizados para null, alinhado ao contrato da API.
  */
 export function montarPayloadProjeto(dados: DadosFormularioProjeto): ProjetoRequest {
+  const descricao = dados.descricao.trim();
+  const stackDeclarada = dados.stackDeclarada.trim();
+
   return {
     nome: dados.nome.trim(),
-    descricao: dados.descricao.trim(),
-    stackDeclarada: dados.stackDeclarada.trim(),
+    descricao: descricao ? descricao : null,
+    stackDeclarada: stackDeclarada ? stackDeclarada : null,
   };
 }
 
@@ -115,12 +109,15 @@ export function obterMensagemErroProjeto(erro: unknown, mensagemPadrao: string):
 /**
  * Formata a stack declarada separada por virgulas com bullets para leitura limpa em mono.
  */
-export function formatarStackResumo(stackDeclarada: string): string {
+export function formatarStackResumo(stackDeclarada: string | null): string {
+  if (!stackDeclarada) {
+    return 'Stack não informada';
+  }
   const partes = stackDeclarada
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
-  return partes.length > 0 ? partes.join(' • ') : stackDeclarada;
+  return partes.length > 0 ? partes.join(' • ') : 'Stack não informada';
 }
 
 /**

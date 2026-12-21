@@ -54,6 +54,7 @@ export default function ProjetosPage() {
   const [arquivando, setArquivando] = useState(false);
 
   const versaoCargaRef = useRef(0);
+  const arquivandoRef = useRef(false);
 
   const buscarStatusByokSeguro = useCallback(async (): Promise<StatusByokResumo | null> => {
     try {
@@ -155,8 +156,8 @@ export default function ProjetosPage() {
     return projetos.filter((projeto) => {
       return (
         projeto.nome.toLowerCase().includes(termo) ||
-        projeto.descricao.toLowerCase().includes(termo) ||
-        projeto.stackDeclarada.toLowerCase().includes(termo)
+        (projeto.descricao ?? '').toLowerCase().includes(termo) ||
+        (projeto.stackDeclarada ?? '').toLowerCase().includes(termo)
       );
     });
   }, [projetos, termoBusca]);
@@ -165,6 +166,7 @@ export default function ProjetosPage() {
     if (novoStatus === statusFiltro) {
       return;
     }
+    setProjetos([]);
     setStatusFiltro(novoStatus);
     void recarregarProjetos(novoStatus, true);
   }
@@ -191,6 +193,7 @@ export default function ProjetosPage() {
   async function aoSalvarModal() {
     fecharModal();
     if (statusFiltro !== 'ATIVO') {
+      setProjetos([]);
       setStatusFiltro('ATIVO');
       await recarregarProjetos('ATIVO', true);
       return;
@@ -199,10 +202,11 @@ export default function ProjetosPage() {
   }
 
   async function confirmarArquivamento() {
-    if (!projetoParaArquivar) {
+    if (!projetoParaArquivar || arquivandoRef.current) {
       return;
     }
 
+    arquivandoRef.current = true;
     setArquivando(true);
     setErroLista(null);
 
@@ -223,6 +227,7 @@ export default function ProjetosPage() {
         )
       );
     } finally {
+      arquivandoRef.current = false;
       setArquivando(false);
     }
   }

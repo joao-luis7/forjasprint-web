@@ -88,7 +88,18 @@ export default function CartaoProjeto({
           <h2 className="projetos-card-titulo">{projeto.nome}</h2>
 
           {!ehArquivado ? (
-            <div className="projetos-menu-container" ref={menuRef}>
+            <div
+              className="projetos-menu-container"
+              ref={menuRef}
+              onBlur={(evento) => {
+                if (
+                  menuAberto &&
+                  !menuRef.current?.contains(evento.relatedTarget as Node | null)
+                ) {
+                  setMenuAberto(false);
+                }
+              }}
+            >
               <button
                 ref={botaoMenuRef}
                 type="button"
@@ -116,6 +127,7 @@ export default function CartaoProjeto({
                   ref={popoverRef}
                   className="projetos-menu-popover"
                   role="menu"
+                  aria-label={`Ações para ${projeto.nome}`}
                   onKeyDown={aoNavegarNoMenu}
                 >
                   <button
@@ -176,7 +188,9 @@ export default function CartaoProjeto({
           ) : null}
         </div>
 
-        <p className="projetos-card-descricao">{projeto.descricao}</p>
+        <p className="projetos-card-descricao">
+          {projeto.descricao || 'Sem descrição cadastrada.'}
+        </p>
 
         <span
           className={`projetos-badge-release${

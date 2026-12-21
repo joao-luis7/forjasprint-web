@@ -47,6 +47,7 @@ export default function ModalConfirmacaoArquivamento({
       ).filter((el) => el.offsetParent !== null);
 
       if (focaveis.length === 0) {
+        evento.preventDefault();
         return;
       }
 

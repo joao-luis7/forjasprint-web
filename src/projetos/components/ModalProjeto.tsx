@@ -68,6 +68,7 @@ export default function ModalProjeto({
       ).filter((el) => el.offsetParent !== null);
 
       if (focaveis.length === 0) {
+        evento.preventDefault();
         return;
       }
 
@@ -98,6 +99,9 @@ export default function ModalProjeto({
 
   async function aoSubmeter(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (enviandoRef.current) {
+      return;
+    }
     setErroGeral(null);
 
     const dadosFormulario = { nome, descricao, stackDeclarada };
@@ -109,6 +113,7 @@ export default function ModalProjeto({
     }
 
     setErrosCampos({});
+    enviandoRef.current = true;
     setEnviando(true);
 
     try {
@@ -148,6 +153,7 @@ export default function ModalProjeto({
         );
       }
     } finally {
+      enviandoRef.current = false;
       setEnviando(false);
     }
   }
@@ -233,12 +239,12 @@ export default function ModalProjeto({
 
           <div className="projetos-campo">
             <label htmlFor="projeto-descricao" className="projetos-label">
-              Descrição
+              Descrição <span className="projetos-ajuda">(opcional)</span>
             </label>
             <textarea
               id="projeto-descricao"
               name="descricao"
-              maxLength={500}
+              maxLength={1000}
               placeholder="Sistema web para agendamento e gestão de horários."
               className={`projetos-textarea${
                 errosCampos.descricao ? ' projetos-input-erro' : ''
@@ -267,13 +273,13 @@ export default function ModalProjeto({
 
           <div className="projetos-campo">
             <label htmlFor="projeto-stack" className="projetos-label">
-              Stack declarada
+              Stack declarada <span className="projetos-ajuda">(opcional)</span>
             </label>
             <input
               id="projeto-stack"
               name="stackDeclarada"
               type="text"
-              maxLength={200}
+              maxLength={300}
               placeholder="Java 21, Spring Boot, PostgreSQL, React"
               className={`projetos-input projetos-input-mono${
                 errosCampos.stackDeclarada ? ' projetos-input-erro' : ''
