@@ -1,4 +1,4 @@
-import { ErroApi } from '../../infrastructure/api/clienteHttp.js';
+import { ErroApi } from '../../infrastructure/api/cliente-http.js';
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

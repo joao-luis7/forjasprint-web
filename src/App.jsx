@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import RotaPrivada from './autenticacao/components/RotaPrivada.jsx';
 import SessaoProvider from './autenticacao/components/SessaoProvider.jsx';
-import { useSessao } from './autenticacao/components/contextoSessao.js';
+import { useSessao } from './autenticacao/services/contexto-sessao.js';
 import CadastroPage from './autenticacao/pages/CadastroPage.jsx';
 import LoginPage from './autenticacao/pages/LoginPage.jsx';
 import './autenticacao/assets/css/autenticacao.css';

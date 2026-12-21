@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ErroApi } from '../../infrastructure/api/clienteHttp.js';
+import { ErroApi } from '../../infrastructure/api/cliente-http.js';
 import PainelMarca from '../components/PainelMarca.jsx';
-import { useSessao } from '../components/contextoSessao.js';
+import { useSessao } from '../services/contexto-sessao.js';
 import {
   mapearErrosCamposApi,
   normalizarEmail,
   obterMensagemErroAutenticacao,
   validarLogin,
-} from '../components/validacaoAutenticacao.js';
+} from '../services/validacao-autenticacao.js';
 import '../assets/css/autenticacao.css';
 
 const CAMPOS_LOGIN = ['email', 'senha'];

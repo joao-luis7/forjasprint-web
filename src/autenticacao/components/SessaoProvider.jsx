@@ -5,9 +5,9 @@ import {
   obterTokenSessao,
   requisitarApi,
   salvarTokenSessao,
-} from '../../infrastructure/api/clienteHttp.js';
-import { ContextoSessao } from './contextoSessao.js';
-import { normalizarEmail } from './validacaoAutenticacao.js';
+} from '../../infrastructure/api/cliente-http.js';
+import { ContextoSessao } from '../services/contexto-sessao.js';
+import { normalizarEmail } from '../services/validacao-autenticacao.js';
 
 function usuarioValido(usuario) {
   return Boolean(usuario && typeof usuario === 'object' && usuario.id != null);

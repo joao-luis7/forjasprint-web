@@ -1,5 +1,5 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { useSessao } from './contextoSessao.js';
+import { useSessao } from '../services/contexto-sessao.js';
 import '../assets/css/autenticacao.css';
 
 export default function RotaPrivada({ children }) {
