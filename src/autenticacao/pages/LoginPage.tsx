@@ -1,19 +1,21 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { ErroApi } from '../../infrastructure/api/cliente-http.js';
-import PainelMarca from '../components/PainelMarca.jsx';
-import { useSessao } from '../services/contexto-sessao.js';
+import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import PainelMarca from '../components/PainelMarca.tsx';
+import { useSessao } from '../services/contexto-sessao.ts';
 import {
   mapearErrosCamposApi,
   normalizarEmail,
   obterMensagemErroAutenticacao,
   validarLogin,
-} from '../services/validacao-autenticacao.js';
+  type MapaErrosCampos,
+} from '../services/validacao-autenticacao.ts';
+import type { EstadoNavegacaoLogin, OrigemRota } from '../types/autenticacao.ts';
 import '../assets/css/autenticacao.css';
 
-const CAMPOS_LOGIN = ['email', 'senha'];
+const CAMPOS_LOGIN = ['email', 'senha'] as const;
 
-function possuiCaractereControle(texto) {
+function possuiCaractereControle(texto: string): boolean {
   for (let i = 0; i < texto.length; i += 1) {
     const codigo = texto.charCodeAt(i);
     if (codigo <= 31 || codigo === 127) {
@@ -23,7 +25,7 @@ function possuiCaractereControle(texto) {
   return false;
 }
 
-function obterDestinoSeguro(origem) {
+function obterDestinoSeguro(origem?: OrigemRota): string {
   const caminho = origem?.pathname;
   if (
     typeof caminho === 'string' &&
@@ -33,8 +35,8 @@ function obterDestinoSeguro(origem) {
     !possuiCaractereControle(caminho) &&
     !/^\/(login|cadastro)(\/|$)/.test(caminho)
   ) {
-    const busca = typeof origem.search === 'string' ? origem.search : '';
-    const ancora = typeof origem.hash === 'string' ? origem.hash : '';
+    const busca = typeof origem?.search === 'string' ? origem.search : '';
+    const ancora = typeof origem?.hash === 'string' ? origem.hash : '';
     return `${caminho}${busca}${ancora}`;
   }
   return '/';
@@ -44,18 +46,19 @@ export default function LoginPage() {
   const { autenticado, carregandoSessao, entrar } = useSessao();
   const navigate = useNavigate();
   const location = useLocation();
+  const estadoNavegacao = (location.state as EstadoNavegacaoLogin | null) ?? null;
 
-  const [email, setEmail] = useState(() => location.state?.emailCadastrado || '');
-  const [senha, setSenha] = useState('');
-  const [mostrarSenha, setMostrarSenha] = useState(false);
-  const [errosCampos, setErrosCampos] = useState({});
-  const [erroGeral, setErroGeral] = useState('');
-  const [mensagemSucesso, setMensagemSucesso] = useState(
-    () => location.state?.mensagemSucesso || ''
+  const [email, setEmail] = useState<string>(() => estadoNavegacao?.emailCadastrado || '');
+  const [senha, setSenha] = useState<string>('');
+  const [mostrarSenha, setMostrarSenha] = useState<boolean>(false);
+  const [errosCampos, setErrosCampos] = useState<MapaErrosCampos>({});
+  const [erroGeral, setErroGeral] = useState<string>('');
+  const [mensagemSucesso, setMensagemSucesso] = useState<string>(
+    () => estadoNavegacao?.mensagemSucesso || ''
   );
-  const [enviando, setEnviando] = useState(false);
+  const [enviando, setEnviando] = useState<boolean>(false);
 
-  const destino = obterDestinoSeguro(location.state?.origem);
+  const destino = obterDestinoSeguro(estadoNavegacao?.origem);
 
   if (carregandoSessao) {
     return (
@@ -70,7 +73,7 @@ export default function LoginPage() {
     return <Navigate to={destino} replace />;
   }
 
-  function limparErroCampo(campo) {
+  function limparErroCampo(campo: string): void {
     if (errosCampos[campo]) {
       setErrosCampos((anterior) => ({ ...anterior, [campo]: undefined }));
     }
@@ -79,7 +82,7 @@ export default function LoginPage() {
     }
   }
 
-  async function lidarComSubmissao(evento) {
+  async function lidarComSubmissao(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
     if (enviando) {
       return;

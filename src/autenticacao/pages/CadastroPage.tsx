@@ -1,29 +1,30 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { ErroApi } from '../../infrastructure/api/cliente-http.js';
-import PainelMarca from '../components/PainelMarca.jsx';
-import { useSessao } from '../services/contexto-sessao.js';
+import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import PainelMarca from '../components/PainelMarca.tsx';
+import { useSessao } from '../services/contexto-sessao.ts';
 import {
   mapearErrosCamposApi,
   normalizarEmail,
   obterMensagemErroAutenticacao,
   validarCadastro,
-} from '../services/validacao-autenticacao.js';
+  type MapaErrosCampos,
+} from '../services/validacao-autenticacao.ts';
 import '../assets/css/autenticacao.css';
 
-const CAMPOS_CADASTRO = ['nome', 'email', 'senha'];
+const CAMPOS_CADASTRO = ['nome', 'email', 'senha'] as const;
 
 export default function CadastroPage() {
   const { autenticado, carregandoSessao, cadastrar } = useSessao();
   const navigate = useNavigate();
 
-  const [nome, setNome] = useState('');
-  const [email, setEmail] = useState('');
-  const [senha, setSenha] = useState('');
-  const [mostrarSenha, setMostrarSenha] = useState(false);
-  const [errosCampos, setErrosCampos] = useState({});
-  const [erroGeral, setErroGeral] = useState('');
-  const [enviando, setEnviando] = useState(false);
+  const [nome, setNome] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [senha, setSenha] = useState<string>('');
+  const [mostrarSenha, setMostrarSenha] = useState<boolean>(false);
+  const [errosCampos, setErrosCampos] = useState<MapaErrosCampos>({});
+  const [erroGeral, setErroGeral] = useState<string>('');
+  const [enviando, setEnviando] = useState<boolean>(false);
 
   if (carregandoSessao) {
     return (
@@ -38,7 +39,7 @@ export default function CadastroPage() {
     return <Navigate to="/" replace />;
   }
 
-  function limparErroCampo(campo) {
+  function limparErroCampo(campo: string): void {
     if (errosCampos[campo]) {
       setErrosCampos((anterior) => ({ ...anterior, [campo]: undefined }));
     }
@@ -47,7 +48,7 @@ export default function CadastroPage() {
     }
   }
 
-  async function lidarComSubmissao(evento) {
+  async function lidarComSubmissao(evento: FormEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
     if (enviando) {
       return;

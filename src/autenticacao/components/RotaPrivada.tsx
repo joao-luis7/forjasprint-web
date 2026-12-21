@@ -1,8 +1,16 @@
+import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useSessao } from '../services/contexto-sessao.js';
+import { useSessao } from '../services/contexto-sessao.ts';
 import '../assets/css/autenticacao.css';
 
-export default function RotaPrivada({ children }) {
+interface RotaPrivadaProps {
+  children: ReactNode;
+}
+
+/**
+ * Guarda de rota privada que exige sessao JWT valida antes de renderizar o conteudo protegido.
+ */
+export default function RotaPrivada({ children }: RotaPrivadaProps) {
   const { autenticado, carregandoSessao } = useSessao();
   const location = useLocation();
 

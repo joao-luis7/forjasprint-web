@@ -1,16 +1,61 @@
 @charset "UTF-8";
 
 :root {
-  --cor-fundo: #0f172a;
-  --cor-superficie: #1e293b;
-  --cor-borda: #334155;
-  --cor-texto: #f8fafc;
-  --cor-texto-secundario: #94a3b8;
-  --cor-primaria: #3b82f6;
-  --cor-sucesso: #22c55e;
-  --cor-alerta: #f59e0b;
+  /* Paleta Oficial — Carvao Neutro + Menta Eletrica (spec/design-system.md) */
+  --cor-primaria: #00f6ac;
+  --cor-sobre-primaria: #050707;
+  --cor-primaria-container: #0d2922;
+  --cor-sobre-primaria-container: #6ee7b7;
+
+  --cor-fundo: #090b0b;
+  --cor-superficie: #111315;
+  --cor-superficie-hover: #1c2024;
+  --cor-card: #16191c;
+
+  --cor-texto: #f4f6f6;
+  --cor-texto-secundario: #8b949e;
+
+  --cor-borda: #23272b;
+  --cor-borda-forte: #343a40;
+
+  /* Semanticas */
+  --cor-sucesso: #00f6ac;
+  --cor-sobre-sucesso: #050707;
+  --cor-sucesso-container: #0d2922;
+
   --cor-erro: #ef4444;
-  --espacamento-base: 8px;
+  --cor-erro-container: #3a1818;
+  --cor-sobre-erro-container: #fca5a5;
+
+  --cor-alerta: #f59e0b;
+  --cor-sobre-alerta: #050707;
+  --cor-alerta-container: #38260e;
+  --cor-sobre-alerta-container: #fcd34d;
+
+  /* Tipografia */
+  --fonte-ui: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --fonte-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Espacamento (grade 8px) */
+  --espaco-xs: 4px;
+  --espaco-sm: 8px;
+  --espaco-md: 16px;
+  --espaco-lg: 24px;
+  --espaco-xl: 32px;
+  --espaco-secao: 40px;
+  --largura-sidebar: 220px;
+
+  /* Raios */
+  --raio-sm: 4px;
+  --raio-padrao: 8px;
+  --raio-md: 12px;
+  --raio-lg: 16px;
+  --raio-full: 9999px;
+
+  /* Transicoes */
+  --transicao-estado: 100ms ease-out;
+  --transicao-entrada: 200ms cubic-bezier(0.2, 0, 0, 1);
+  --transicao-saida: 150ms cubic-bezier(0.3, 0, 1, 1);
 }
 
 *,
@@ -22,23 +67,30 @@
 }
 
 body {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--fonte-ui);
+  font-size: 14px;
+  line-height: 20px;
   background-color: var(--cor-fundo);
   color: var(--cor-texto);
-  line-height: 1.5;
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+.codigo-mono {
+  font-family: var(--fonte-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .container-principal {
   width: 100%;
-  padding: calc(var(--espacamento-base) * 2);
+  padding: var(--espaco-md);
   margin: 0 auto;
 }
 
 @media (min-width: 768px) {
   .container-principal {
     max-width: 960px;
-    padding: calc(var(--espacamento-base) * 4);
+    padding: var(--espaco-xl);
   }
 }
 

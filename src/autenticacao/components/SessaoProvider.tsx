@@ -1,22 +1,41 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ErroApi,
   limparTokenSessao,
   obterTokenSessao,
   requisitarApi,
   salvarTokenSessao,
-} from '../../infrastructure/api/cliente-http.js';
-import { ContextoSessao } from '../services/contexto-sessao.js';
-import { normalizarEmail } from '../services/validacao-autenticacao.js';
+} from '../../infrastructure/api/cliente-http.ts';
+import { ContextoSessao } from '../services/contexto-sessao.ts';
+import { normalizarEmail } from '../services/validacao-autenticacao.ts';
+import type {
+  CadastroRequest,
+  ContextoSessaoValor,
+  LoginRequest,
+  LoginResponse,
+  UsuarioPerfil,
+} from '../types/autenticacao.ts';
 
-function usuarioValido(usuario) {
-  return Boolean(usuario && typeof usuario === 'object' && usuario.id != null);
+interface SessaoProviderProps {
+  children: ReactNode;
 }
 
-export default function SessaoProvider({ children }) {
-  const [usuario, setUsuario] = useState(null);
-  const [carregandoSessao, setCarregandoSessao] = useState(() => Boolean(obterTokenSessao()));
-  const versaoSessaoRef = useRef(0);
+function usuarioValido(usuario: unknown): usuario is UsuarioPerfil {
+  return Boolean(
+    usuario &&
+      typeof usuario === 'object' &&
+      'id' in usuario &&
+      (usuario as UsuarioPerfil).id != null
+  );
+}
+
+/**
+ * Provedor global de sessao JWT responsavel por hidratar /autenticacao/eu, login, cadastro e logout.
+ */
+export default function SessaoProvider({ children }: SessaoProviderProps) {
+  const [usuario, setUsuario] = useState<UsuarioPerfil | null>(null);
+  const [carregandoSessao, setCarregandoSessao] = useState<boolean>(() => Boolean(obterTokenSessao()));
+  const versaoSessaoRef = useRef<number>(0);
 
   useEffect(() => {
     const token = obterTokenSessao();
@@ -27,7 +46,7 @@ export default function SessaoProvider({ children }) {
     let ativo = true;
     const versaoInicial = versaoSessaoRef.current;
 
-    requisitarApi('/autenticacao/eu', { autenticado: true })
+    requisitarApi<UsuarioPerfil>('/autenticacao/eu', { autenticado: true })
       .then((perfil) => {
         if (!ativo || versaoSessaoRef.current !== versaoInicial) {
           return;
@@ -39,7 +58,7 @@ export default function SessaoProvider({ children }) {
         }
         setUsuario(perfil);
       })
-      .catch((erro) => {
+      .catch((erro: unknown) => {
         if (!ativo || versaoSessaoRef.current !== versaoInicial) {
           return;
         }
@@ -59,8 +78,8 @@ export default function SessaoProvider({ children }) {
     };
   }, []);
 
-  const entrar = useCallback(async ({ email, senha }) => {
-    const resposta = await requisitarApi('/autenticacao/login', {
+  const entrar = useCallback(async ({ email, senha }: LoginRequest): Promise<UsuarioPerfil> => {
+    const resposta = await requisitarApi<LoginResponse>('/autenticacao/login', {
       metodo: 'POST',
       autenticado: false,
       corpo: {
@@ -84,8 +103,8 @@ export default function SessaoProvider({ children }) {
     return resposta.usuario;
   }, []);
 
-  const cadastrar = useCallback(async ({ nome, email, senha }) => {
-    return requisitarApi('/autenticacao/cadastrar', {
+  const cadastrar = useCallback(async ({ nome, email, senha }: CadastroRequest): Promise<UsuarioPerfil> => {
+    return requisitarApi<UsuarioPerfil>('/autenticacao/cadastrar', {
       metodo: 'POST',
       autenticado: false,
       corpo: {
@@ -96,14 +115,14 @@ export default function SessaoProvider({ children }) {
     });
   }, []);
 
-  const sair = useCallback(() => {
+  const sair = useCallback((): void => {
     versaoSessaoRef.current += 1;
     limparTokenSessao();
     setUsuario(null);
     setCarregandoSessao(false);
   }, []);
 
-  const valor = useMemo(
+  const valor = useMemo<ContextoSessaoValor>(
     () => ({
       usuario,
       autenticado: Boolean(usuario),

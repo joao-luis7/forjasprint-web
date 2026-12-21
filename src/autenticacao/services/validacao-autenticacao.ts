@@ -1,13 +1,28 @@
-import { ErroApi } from '../../infrastructure/api/cliente-http.js';
+import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import type { ErroCampoApi } from '../../infrastructure/types/erro-api.ts';
+import type { CadastroRequest, LoginRequest } from '../types/autenticacao.ts';
 
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function normalizarEmail(email) {
+export type MapaErrosCampos = Record<string, string | undefined>;
+
+export interface ResultadoMapeamentoErros {
+  erros: MapaErrosCampos;
+  naoMapeados: string[];
+}
+
+/**
+ * Normaliza e-mail removendo espacos laterais e convertendo para minusculas.
+ */
+export function normalizarEmail(email?: string): string {
   return (email ?? '').trim().toLowerCase();
 }
 
-export function validarLogin({ email, senha }) {
-  const erros = {};
+/**
+ * Valida credenciais de login antes do envio HTTP.
+ */
+export function validarLogin({ email, senha }: LoginRequest): MapaErrosCampos {
+  const erros: MapaErrosCampos = {};
   const emailNormalizado = normalizarEmail(email);
 
   if (!emailNormalizado) {
@@ -23,8 +38,11 @@ export function validarLogin({ email, senha }) {
   return erros;
 }
 
-export function validarCadastro({ nome, email, senha }) {
-  const erros = {};
+/**
+ * Valida dados de cadastro de novo criador (incluindo limite de 72 caracteres/bytes BCrypt).
+ */
+export function validarCadastro({ nome, email, senha }: CadastroRequest): MapaErrosCampos {
+  const erros: MapaErrosCampos = {};
   const nomeNormalizado = (nome ?? '').trim();
   const emailNormalizado = normalizarEmail(email);
 
@@ -53,9 +71,15 @@ export function validarCadastro({ nome, email, senha }) {
   return erros;
 }
 
-export function mapearErrosCamposApi(campos, camposPermitidos = []) {
-  const erros = {};
-  const naoMapeados = [];
+/**
+ * Mapeia erros de validacao por campo vindos da API para o estado inline do formulario.
+ */
+export function mapearErrosCamposApi(
+  campos: ErroCampoApi[] | undefined,
+  camposPermitidos: readonly string[] = []
+): ResultadoMapeamentoErros {
+  const erros: MapaErrosCampos = {};
+  const naoMapeados: string[] = [];
 
   if (!Array.isArray(campos)) {
     return { erros, naoMapeados };
@@ -79,14 +103,17 @@ export function mapearErrosCamposApi(campos, camposPermitidos = []) {
   return { erros, naoMapeados };
 }
 
-function ehErroRede(erro) {
+function ehErroRede(erro: unknown): boolean {
   return (
     erro instanceof TypeError &&
     /fetch|network|load failed/i.test(erro.message || '')
   );
 }
 
-export function obterMensagemErroAutenticacao(erro, mensagemPadrao) {
+/**
+ * Extrai mensagem amigavel para erros de autenticacao ou indisponibilidade da API.
+ */
+export function obterMensagemErroAutenticacao(erro: unknown, mensagemPadrao: string): string {
   if (erro instanceof ErroApi) {
     return erro.message || mensagemPadrao;
   }
