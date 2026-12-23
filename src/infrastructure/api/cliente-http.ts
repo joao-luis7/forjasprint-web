@@ -39,13 +39,21 @@ export class ErroApi extends Error {
   readonly status: number;
   readonly erro: string;
   readonly campos: ErroCampoApi[];
+  readonly dados?: unknown;
 
-  constructor(status: number, erro: string, mensagem: string, campos: ErroCampoApi[] = []) {
+  constructor(
+    status: number,
+    erro: string,
+    mensagem: string,
+    campos: ErroCampoApi[] = [],
+    dados?: unknown
+  ) {
     super(mensagem || 'Erro ao comunicar com o servidor.');
     this.name = 'ErroApi';
     this.status = status;
     this.erro = erro;
     this.campos = campos;
+    this.dados = dados;
   }
 }
 
@@ -93,7 +101,8 @@ export async function requisitarApi<T = unknown>(
       resposta.status,
       erroApi?.erro || 'ERRO_REQUISICAO',
       erroApi?.mensagem || 'Nao foi possivel concluir a operacao.',
-      erroApi?.campos || []
+      erroApi?.campos || [],
+      dados ?? undefined
     );
   }
 

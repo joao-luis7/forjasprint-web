@@ -1,0 +1,64 @@
+@charset "UTF-8";
+
+.seletor-modo-ia {
+  display: inline-flex;
+  align-items: center;
+  background-color: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-padrao);
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.seletor-modo-ia-aba {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px var(--espaco-md);
+  border-radius: var(--raio-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cor-texto-secundario);
+  font-family: var(--fonte-ui);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--transicao-estado),
+    background-color var(--transicao-estado),
+    border-color var(--transicao-estado);
+}
+
+.seletor-modo-ia-aba:hover:not(:disabled) {
+  color: var(--cor-texto);
+}
+
+.seletor-modo-ia-aba:focus-visible {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: 1px;
+}
+
+.seletor-modo-ia-aba-ativa {
+  background-color: var(--cor-card);
+  border-color: var(--cor-borda-forte);
+  color: var(--cor-texto);
+}
+
+.seletor-modo-ia-aba:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.seletor-modo-ia-ponto {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--raio-full);
+  background-color: var(--cor-texto-secundario);
+  flex-shrink: 0;
+}
+
+.seletor-modo-ia-ponto-ativo {
+  background-color: var(--cor-primaria);
+}
