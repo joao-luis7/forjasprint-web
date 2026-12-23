@@ -18,7 +18,8 @@ export function obterTokenSessao(): string | null {
 }
 
 /**
- * Persiste o token JWT na sessao atual (limpo ao fechar a aba).
+ * Persiste o token JWT em sessionStorage (em vez de localStorage) para encerrar a sessao ao fechar
+ * a aba e reduzir a janela de exposicao em caso de XSS.
  */
 export function salvarTokenSessao(token: string): void {
   sessionStorage.setItem(CHAVE_TOKEN_SESSAO, token);
@@ -78,10 +79,12 @@ export async function requisitarApi<T = unknown>(
     body: corpo !== undefined ? JSON.stringify(corpo) : undefined,
   });
 
+  // 204 No Content nao possui corpo; chamar resposta.json() lancaria SyntaxError.
   if (resposta.status === 204) {
     return null as T;
   }
 
+  // Fallback para null evita crash quando um proxy/gateway retorna erro em HTML ou corpo vazio.
   const dados = (await resposta.json().catch(() => null)) as ErrorResponseApi | T | null;
 
   if (!resposta.ok) {

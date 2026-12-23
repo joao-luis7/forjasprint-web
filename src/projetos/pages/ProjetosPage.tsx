@@ -53,9 +53,13 @@ export default function ProjetosPage() {
     useState<ProjetoResponse | null>(null);
   const [arquivando, setArquivando] = useState(false);
 
+  // versaoCargaRef evita race condition ao alternar abas ATIVO/ARQUIVADO;
+  // arquivandoRef atua como trava sincrona contra duplo clique antes do re-render de setArquivando(true).
   const versaoCargaRef = useRef(0);
   const arquivandoRef = useRef(false);
 
+  // Degradacao graciosa: falhas nao-401 no indicador auxiliar de BYOK retornam null para nao
+  // bloquear o carregamento principal dos projetos no Promise.all; 401 continua derrubando a sessao.
   const buscarStatusByokSeguro = useCallback(async (): Promise<StatusByokResumo | null> => {
     try {
       const lista = await listarConfiguracoesIa();
@@ -166,6 +170,7 @@ export default function ProjetosPage() {
     if (novoStatus === statusFiltro) {
       return;
     }
+    // Limpa a lista antes da requisicao para nao exibir cards do status anterior durante o carregamento.
     setProjetos([]);
     setStatusFiltro(novoStatus);
     void recarregarProjetos(novoStatus, true);

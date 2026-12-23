@@ -39,6 +39,8 @@ export default function ConfiguracoesIaPage() {
   const [definindoPadraoId, setDefinindoPadraoId] = useState<number | null>(null);
   const [inativando, setInativando] = useState(false);
 
+  // versaoCargaRef descarta respostas fora de ordem em recargas concorrentes;
+  // idsInativadosRef impede que um teste de conexao em andamento reintroduza badge de um provedor ja inativado.
   const versaoCargaRef = useRef(0);
   const idsInativadosRef = useRef<Set<number>>(new Set());
 
