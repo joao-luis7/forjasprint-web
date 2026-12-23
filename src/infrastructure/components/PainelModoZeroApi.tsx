@@ -20,7 +20,11 @@ const DURACAO_FEEDBACK_COPIA_MS = 2_500;
  * Painel reutilizavel do Modo Zero-API (Copiar Prompt Oficial -> Colar JSON -> Validar e Importar).
  * Carrega o prompt oficial automaticamente ao montar e trata erros de schema de forma acionavel.
  */
-export default function PainelModoZeroApi({
+export default function PainelModoZeroApi(props: PainelModoZeroApiProps) {
+  return <PainelModoZeroApiConteudo key={`${props.projetoId}:${props.etapa}`} {...props} />;
+}
+
+function PainelModoZeroApiConteudo({
   projetoId,
   etapa,
   sessaoDiscoveryId = null,
@@ -47,9 +51,17 @@ export default function PainelModoZeroApi({
 
   const timerPromptRef = useRef<number | null>(null);
   const timerCorrecaoRef = useRef<number | null>(null);
+  const versaoValidacaoRef = useRef(0);
+  const onSessaoExpiradaRef = useRef(onSessaoExpirada);
+
+  // Mantem referencia estavel do callback para evitar refazer POST de prompt quando o pai passa funcao inline.
+  useEffect(() => {
+    onSessaoExpiradaRef.current = onSessaoExpirada;
+  }, [onSessaoExpirada]);
 
   useEffect(() => {
     return () => {
+      versaoValidacaoRef.current += 1;
       if (timerPromptRef.current !== null) {
         window.clearTimeout(timerPromptRef.current);
       }
@@ -82,7 +94,7 @@ export default function PainelModoZeroApi({
           return;
         }
         if (erro instanceof ErroApi && erro.status === 401) {
-          onSessaoExpirada?.();
+          onSessaoExpiradaRef.current?.();
         }
         setPromptOficial(null);
         setErroPrompt(
@@ -103,7 +115,7 @@ export default function PainelModoZeroApi({
     return () => {
       cancelado = true;
     };
-  }, [projetoId, etapa, sessaoDiscoveryId, contextoAdicional, tentativaRecarga, onSessaoExpirada]);
+  }, [projetoId, etapa, sessaoDiscoveryId, contextoAdicional, tentativaRecarga]);
 
   async function copiarPromptOficial(): Promise<void> {
     if (!promptOficial?.promptProntoParaCopiar) {
@@ -163,37 +175,77 @@ export default function PainelModoZeroApi({
       return;
     }
 
+    const versaoAtual = versaoValidacaoRef.current + 1;
+    versaoValidacaoRef.current = versaoAtual;
+
     setValidando(true);
     setErroGeral(null);
     setResultadoErro(null);
     setCorrecaoCopiada(false);
 
+    let resultado: ResultadoValidacaoJsonResponse;
     try {
-      const resultado = await validarJsonExterno(projetoId, {
+      resultado = await validarJsonExterno(projetoId, {
         etapa,
         jsonBruto: conteudo,
       });
-
-      if (!resultado.valido) {
-        setResultadoErro(resultado);
+    } catch (erro) {
+      if (versaoAtual !== versaoValidacaoRef.current) {
         return;
       }
-
-      setSucessoValidacao(true);
-      await onJsonValidado(conteudo, resultado);
-    } catch (erro) {
       if (erro instanceof ErroApi && erro.status === 401) {
-        onSessaoExpirada?.();
+        onSessaoExpiradaRef.current?.();
       }
       setErroGeral(
         extrairMensagemErroOrquestracao(erro, 'Não foi possível validar o JSON no momento.')
       );
-    } finally {
       setValidando(false);
+      return;
+    }
+
+    if (versaoAtual !== versaoValidacaoRef.current) {
+      return;
+    }
+
+    if (!resultado.valido) {
+      setResultadoErro(resultado);
+      setValidando(false);
+      return;
+    }
+
+    try {
+      await onJsonValidado(conteudo, resultado);
+      if (versaoAtual === versaoValidacaoRef.current) {
+        setSucessoValidacao(true);
+      }
+    } catch (erro) {
+      if (versaoAtual !== versaoValidacaoRef.current) {
+        return;
+      }
+      if (erro instanceof ErroApi && erro.status === 401) {
+        onSessaoExpiradaRef.current?.();
+      }
+      setSucessoValidacao(false);
+      setErroGeral(
+        extrairMensagemErroOrquestracao(
+          erro,
+          'O JSON é válido, mas não foi possível importá-lo no momento.'
+        )
+      );
+    } finally {
+      if (versaoAtual === versaoValidacaoRef.current) {
+        setValidando(false);
+      }
     }
   }
 
   const totalErrosSchema = resultadoErro?.errosValidacao.length ?? 0;
+  const tituloErroSchema =
+    totalErrosSchema > 0
+      ? `JSON fora do schema oficial (${totalErrosSchema} ${
+          totalErrosSchema === 1 ? 'campo pendente' : 'campos pendentes'
+        })`
+      : 'JSON fora do schema oficial. Revise os campos obrigatórios.';
 
   return (
     <div className="painel-zero-api">
@@ -218,7 +270,7 @@ export default function PainelModoZeroApi({
               onClick={() => void copiarPromptOficial()}
             >
               {promptCopiado ? (
-                <span aria-live="polite">Copiado ✓</span>
+                <span>Copiado ✓</span>
               ) : (
                 <>
                   <svg
@@ -239,6 +291,9 @@ export default function PainelModoZeroApi({
                 </>
               )}
             </button>
+            <span className="painel-zero-api-sr-only" aria-live="polite">
+              {promptCopiado ? 'Prompt oficial copiado para a área de transferência.' : ''}
+            </span>
           </div>
         </div>
 
@@ -294,10 +349,7 @@ export default function PainelModoZeroApi({
           <div role="alert" className="painel-zero-api-alerta-erro">
             <div className="painel-zero-api-alerta-cabecalho">
               <div className="painel-zero-api-alerta-conteudo">
-                <p className="painel-zero-api-alerta-titulo">
-                  JSON fora do schema oficial ({totalErrosSchema}{' '}
-                  {totalErrosSchema === 1 ? 'campo pendente' : 'campos pendentes'})
-                </p>
+                <p className="painel-zero-api-alerta-titulo">{tituloErroSchema}</p>
                 {totalErrosSchema > 0 ? (
                   <ul className="painel-zero-api-lista-erros">
                     {resultadoErro.errosValidacao.map((erroItem, indice) => (
@@ -308,17 +360,18 @@ export default function PainelModoZeroApi({
               </div>
 
               {resultadoErro.promptCorrecao ? (
-                <button
-                  type="button"
-                  className="painel-zero-api-botao-secundario"
-                  onClick={() => void copiarPromptCorrecao()}
-                >
-                  {correcaoCopiada ? (
-                    <span aria-live="polite">Copiado ✓</span>
-                  ) : (
-                    <span>Copiar Prompt de Correção</span>
-                  )}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="painel-zero-api-botao-secundario"
+                    onClick={() => void copiarPromptCorrecao()}
+                  >
+                    {correcaoCopiada ? 'Copiado ✓' : 'Copiar Prompt de Correção'}
+                  </button>
+                  <span className="painel-zero-api-sr-only" aria-live="polite">
+                    {correcaoCopiada ? 'Prompt de correção copiado para a área de transferência.' : ''}
+                  </span>
+                </>
               ) : null}
             </div>
           </div>

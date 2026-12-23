@@ -65,7 +65,12 @@ export async function validarJsonExterno(
       }
     );
   } catch (erro) {
-    if (erro instanceof ErroApi && erro.status === 400 && ehResultadoValidacaoJson(erro.dados)) {
+    if (
+      erro instanceof ErroApi &&
+      erro.status === 400 &&
+      ehResultadoValidacaoJson(erro.dados) &&
+      !erro.dados.valido
+    ) {
       return erro.dados;
     }
     throw erro;
@@ -91,6 +96,8 @@ export async function copiarTextoParaAreaTransferencia(texto: string): Promise<b
   }
 
   try {
+    const elementoFocadoAnterior =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const areaTemporaria = document.createElement('textarea');
     areaTemporaria.value = texto;
     areaTemporaria.setAttribute('readonly', 'true');
@@ -98,9 +105,12 @@ export async function copiarTextoParaAreaTransferencia(texto: string): Promise<b
     areaTemporaria.style.opacity = '0';
     areaTemporaria.style.pointerEvents = 'none';
     document.body.appendChild(areaTemporaria);
+    areaTemporaria.focus();
     areaTemporaria.select();
+    areaTemporaria.setSelectionRange(0, texto.length);
     const copiado = document.execCommand('copy');
     document.body.removeChild(areaTemporaria);
+    elementoFocadoAnterior?.focus();
     return copiado;
   } catch {
     return false;

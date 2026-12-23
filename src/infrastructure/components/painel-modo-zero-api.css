@@ -166,6 +166,11 @@
   word-break: break-word;
 }
 
+.painel-zero-api-preview:focus-visible {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: 2px;
+}
+
 .painel-zero-api-estado {
   display: flex;
   flex-wrap: wrap;
@@ -198,11 +203,11 @@
 
 .painel-zero-api-textarea::placeholder {
   color: var(--cor-texto-secundario);
-  opacity: 0.7;
 }
 
 .painel-zero-api-textarea:focus {
-  outline: none;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
   border-color: var(--cor-primaria);
 }
 
@@ -270,6 +275,18 @@
   align-items: center;
   justify-content: flex-end;
   padding-top: var(--espaco-xs);
+}
+
+.painel-zero-api-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 @media (min-width: 640px) {
