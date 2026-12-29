@@ -11,6 +11,7 @@ interface ChatDiscoveryProps {
   resposta: string;
   enviando: boolean;
   cancelando: boolean;
+  gerandoPrd?: boolean;
   modoZeroApi: boolean;
   erroEnvio: string | null;
   onAlterarResposta: (valor: string) => void;
@@ -27,6 +28,7 @@ export default function ChatDiscovery({
   resposta,
   enviando,
   cancelando,
+  gerandoPrd = false,
   modoZeroApi,
   erroEnvio,
   onAlterarResposta,
@@ -39,7 +41,7 @@ export default function ChatDiscovery({
   const iniciaisUsuario = obterIniciaisNome(nomeUsuario);
   const mensagensOrdenadas = [...mensagens].sort((a, b) => a.ordem - b.ordem || a.id - b.id);
   const quantidadeAnteriorRef = useRef(mensagensOrdenadas.length);
-  const desabilitado = enviando || cancelando;
+  const desabilitado = enviando || cancelando || gerandoPrd;
 
   useEffect(() => {
     if (mensagensOrdenadas.length > quantidadeAnteriorRef.current) {

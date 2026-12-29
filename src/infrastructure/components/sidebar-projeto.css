@@ -119,6 +119,21 @@
   background-color: var(--cor-primaria);
 }
 
+.sidebar-selo-aprovado {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: var(--raio-full);
+  background-color: var(--cor-primaria-container);
+  color: var(--cor-primaria);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  flex-shrink: 0;
+}
+
 .sidebar-projeto-rodape {
   display: flex;
   flex-direction: column;

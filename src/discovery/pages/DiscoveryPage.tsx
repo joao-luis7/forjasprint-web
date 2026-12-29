@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSessao } from '../../autenticacao/services/contexto-sessao.ts';
 import { listarConfiguracoesIa } from '../../configuracao-ia/services/servico-configuracao-ia.ts';
 import {
   MAPA_PROVEDORES_IA,
   type ConfiguracaoIaResponse,
 } from '../../configuracao-ia/types/configuracao-ia.ts';
+import {
+  buscarPrdAprovadoAtual,
+  extrairProjetoIdValido,
+  obterMensagemErroGeracaoPrd,
+  solicitarGeracaoPrd,
+} from '../../infrastructure/services/servico-resumo-prd.ts';
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
 import PainelModoZeroApi from '../../infrastructure/components/PainelModoZeroApi.tsx';
 import SeletorModoIa from '../../infrastructure/components/SeletorModoIa.tsx';
@@ -61,14 +67,6 @@ function resumirConfiguracaoIa(lista: ConfiguracaoIaResponse[]): ResumoIaLocal {
   };
 }
 
-function extrairProjetoIdValido(valorBruto?: string): number | null {
-  if (!valorBruto || !/^\d+$/.test(valorBruto)) {
-    return null;
-  }
-  const numero = Number(valorBruto);
-  return Number.isSafeInteger(numero) && numero > 0 ? numero : null;
-}
-
 /**
  * Tela de Discovery Adaptativo do projeto (PB-04).
  * Usa key={projetoId} para isolar completamente o estado ao navegar entre projetos.
@@ -86,6 +84,7 @@ interface DiscoveryConteudoProps {
 
 function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
   const { usuario, sair } = useSessao();
+  const navigate = useNavigate();
   const idContextoInicial = useId();
 
   const [projeto, setProjeto] = useState<ProjetoResponse | null>(null);
@@ -106,7 +105,9 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [modalCancelamentoAberto, setModalCancelamentoAberto] = useState(false);
   const [cancelando, setCancelando] = useState(false);
-  const [avisoEncerramento, setAvisoEncerramento] = useState<string | null>(null);
+  const [prdAprovado, setPrdAprovado] = useState(false);
+  const [gerandoPrd, setGerandoPrd] = useState(false);
+  const [erroGeracaoPrd, setErroGeracaoPrd] = useState<string | null>(null);
 
   const montadoRef = useRef(true);
   const mutacaoEmCursoRef = useRef(false);
@@ -130,6 +131,17 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     }
   }, []);
 
+  const buscarPrdAprovadoSeguro = useCallback(async (idProjeto: number): Promise<boolean> => {
+    try {
+      return await buscarPrdAprovadoAtual(idProjeto);
+    } catch (erro) {
+      if (erro instanceof ErroApi && erro.status === 401) {
+        throw erro;
+      }
+      return false;
+    }
+  }, []);
+
   useEffect(() => {
     if (projetoId === null) {
       return;
@@ -140,10 +152,11 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
 
     async function carregarTela() {
       try {
-        const [dadosProjeto, sessaoAtiva, resumoByok] = await Promise.all([
+        const [dadosProjeto, sessaoAtiva, resumoByok, estaPrdAprovado] = await Promise.all([
           buscarProjetoPorId(idValido),
           buscarSessaoDiscoveryAtiva(idValido),
           buscarResumoIaSeguro(),
+          buscarPrdAprovadoSeguro(idValido),
         ]);
 
         if (!ativo) {
@@ -152,6 +165,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
 
         setProjeto(dadosProjeto);
         setSessao(sessaoAtiva);
+        setPrdAprovado(estaPrdAprovado);
 
         if (resumoByok) {
           setResumoIa(resumoByok);
@@ -190,7 +204,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     return () => {
       ativo = false;
     };
-  }, [projetoId, buscarResumoIaSeguro, sair]);
+  }, [projetoId, buscarResumoIaSeguro, buscarPrdAprovadoSeguro, sair]);
 
   const statusIaSidebar = useMemo<StatusIaSidebarProjeto>(() => {
     const modoExibido = sessao?.modoExecucao ?? modoSelecionado;
@@ -222,7 +236,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     mutacaoEmCursoRef.current = true;
     setIniciando(true);
     setErroInicio(null);
-    setAvisoEncerramento(null);
+    setErroGeracaoPrd(null);
 
     try {
       const novaSessao = await iniciarSessaoDiscovery(projetoId, {
@@ -369,7 +383,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
       setModalCancelamentoAberto(false);
       setSessao(null);
       setRespostaAtual('');
-      setAvisoEncerramento(null);
+      setErroGeracaoPrd(null);
       setModoSelecionado(resumoIa.conectado ? 'BYOK_API' : 'ZERO_API_MANUAL');
     } catch (erro) {
       if (!montadoRef.current) {
@@ -391,10 +405,50 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     }
   }
 
-  function aoEncerrarEGerarPrd() {
-    setAvisoEncerramento(
-      'A geração estruturada do Escopo / PRD a partir desta sessão será conectada na próxima etapa (PB-05). Seu histórico de Discovery está salvo com segurança.'
-    );
+  async function aoEncerrarEGerarPrd() {
+    if (projetoId === null || !sessao || projetoArquivado || mutacaoEmCursoRef.current) {
+      return;
+    }
+
+    if (sessao.modoExecucao === 'ZERO_API_MANUAL') {
+      navigate(`/projetos/${projetoId}/escopo-prd`);
+      return;
+    }
+
+    mutacaoEmCursoRef.current = true;
+    setGerandoPrd(true);
+    setErroGeracaoPrd(null);
+
+    try {
+      await solicitarGeracaoPrd(projetoId, {
+        sessaoDiscoveryId: sessao.id,
+        modoExecucao: 'BYOK_API',
+        jsonExternoValidado: null,
+      });
+      if (!montadoRef.current) {
+        return;
+      }
+      navigate(`/projetos/${projetoId}/escopo-prd`);
+    } catch (erro) {
+      if (!montadoRef.current) {
+        return;
+      }
+      if (erro instanceof ErroApi && erro.status === 401) {
+        sair();
+        return;
+      }
+      setErroGeracaoPrd(
+        obterMensagemErroGeracaoPrd(
+          erro,
+          'Não foi possível gerar o Escopo / PRD. Sua sessão de Discovery foi preservada.'
+        )
+      );
+    } finally {
+      mutacaoEmCursoRef.current = false;
+      if (montadoRef.current) {
+        setGerandoPrd(false);
+      }
+    }
   }
 
   const modoAtivo: ModoExecucaoIa = sessao?.modoExecucao ?? modoSelecionado;
@@ -412,6 +466,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
         nomeProjeto={projeto?.nome ?? 'Projeto'}
         badgeRelease={badgeRelease}
         secaoAtiva="discovery"
+        prdAprovado={prdAprovado}
         statusIa={statusIaSidebar}
         usuario={usuario}
         onSair={sair}
@@ -563,6 +618,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
                   resposta={respostaAtual}
                   enviando={enviando}
                   cancelando={cancelando}
+                  gerandoPrd={gerandoPrd}
                   modoZeroApi={ehModoZeroApi}
                   erroEnvio={erroEnvio}
                   onAlterarResposta={setRespostaAtual}
@@ -574,8 +630,9 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
               <PainelCompletudeDiscovery
                 mapaCompletude={sessao.mapaCompletude}
                 podeEncerrar={sessao.status === 'EM_ANDAMENTO' && sessao.totalTurnos >= 1}
-                avisoEncerramento={avisoEncerramento}
-                onEncerrarEGerarPrd={aoEncerrarEGerarPrd}
+                gerandoPrd={gerandoPrd}
+                erroGeracaoPrd={erroGeracaoPrd}
+                onEncerrarEGerarPrd={() => void aoEncerrarEGerarPrd()}
               />
             </div>
           )}
