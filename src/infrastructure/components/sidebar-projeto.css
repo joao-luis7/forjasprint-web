@@ -94,9 +94,17 @@
 }
 
 .sidebar-projeto .sidebar-item {
-  padding: 7px 10px;
-  gap: 8px;
-  font-size: 13px;
+  padding: 7px 8px;
+  gap: 6px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.sidebar-projeto .sidebar-etiqueta-breve {
+  font-size: 9px;
+  padding: 1px 4px;
+  letter-spacing: 0.1px;
+  flex-shrink: 0;
 }
 
 .sidebar-projeto-ponto {
@@ -202,7 +210,7 @@
 
 @media (min-width: 900px) {
   .sidebar-projeto {
-    padding: var(--espaco-md);
+    padding: 14px;
     gap: var(--espaco-lg);
   }
 

@@ -27,6 +27,7 @@ import {
 } from '../services/servico-discovery.ts';
 import {
   LIMITE_CARACTERES_MENSAGEM_DISCOVERY,
+  montarContextoPromptZeroApi,
   obterMensagemErroDiscovery,
   validarTextoDiscovery,
 } from '../services/validacao-discovery.ts';
@@ -69,16 +70,23 @@ function extrairProjetoIdValido(valorBruto?: string): number | null {
 }
 
 /**
- * Tela de Discovery Adaptativo do projeto (PB-04):
- * - Carrega projeto, sessao ativa e resumo de IA em paralelo via Promise.all.
- * - Suporta execucao dual (BYOK_API e ZERO_API_MANUAL com PainelModoZeroApi embutido).
+ * Tela de Discovery Adaptativo do projeto (PB-04).
+ * Usa key={projetoId} para isolar completamente o estado ao navegar entre projetos.
  */
 export default function DiscoveryPage() {
   const { projetoId: projetoIdParam } = useParams<{ projetoId: string }>();
+  const projetoId = extrairProjetoIdValido(projetoIdParam);
+
+  return <DiscoveryConteudo key={projetoId ?? 'invalido'} projetoId={projetoId} />;
+}
+
+interface DiscoveryConteudoProps {
+  projetoId: number | null;
+}
+
+function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
   const { usuario, sair } = useSessao();
   const idContextoInicial = useId();
-
-  const projetoId = extrairProjetoIdValido(projetoIdParam);
 
   const [projeto, setProjeto] = useState<ProjetoResponse | null>(null);
   const [sessao, setSessao] = useState<SessaoDiscoveryResponse | null>(null);
@@ -88,8 +96,10 @@ export default function DiscoveryPage() {
   const [contextoInicial, setContextoInicial] = useState('');
   const [respostaAtual, setRespostaAtual] = useState('');
 
-  const [carregando, setCarregando] = useState(true);
-  const [erroCarga, setErroCarga] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(projetoId !== null);
+  const [erroCarga, setErroCarga] = useState<string | null>(
+    projetoId === null ? 'Identificador de projeto inválido.' : null
+  );
   const [iniciando, setIniciando] = useState(false);
   const [erroInicio, setErroInicio] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -98,10 +108,15 @@ export default function DiscoveryPage() {
   const [cancelando, setCancelando] = useState(false);
   const [avisoEncerramento, setAvisoEncerramento] = useState<string | null>(null);
 
-  const versaoCargaRef = useRef(0);
-  const iniciandoRef = useRef(false);
-  const enviandoRef = useRef(false);
-  const cancelandoRef = useRef(false);
+  const montadoRef = useRef(true);
+  const mutacaoEmCursoRef = useRef(false);
+
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+    };
+  }, []);
 
   const buscarResumoIaSeguro = useCallback(async (): Promise<ResumoIaLocal | null> => {
     try {
@@ -122,15 +137,8 @@ export default function DiscoveryPage() {
 
     const idValido = projetoId;
     let ativo = true;
-    const versaoAtual = ++versaoCargaRef.current;
 
     async function carregarTela() {
-      setCarregando(true);
-      setErroCarga(null);
-      setErroInicio(null);
-      setErroEnvio(null);
-      setAvisoEncerramento(null);
-
       try {
         const [dadosProjeto, sessaoAtiva, resumoByok] = await Promise.all([
           buscarProjetoPorId(idValido),
@@ -138,7 +146,7 @@ export default function DiscoveryPage() {
           buscarResumoIaSeguro(),
         ]);
 
-        if (!ativo || versaoAtual !== versaoCargaRef.current) {
+        if (!ativo) {
           return;
         }
 
@@ -158,7 +166,7 @@ export default function DiscoveryPage() {
           setModoSelecionado(sessaoAtiva.modoExecucao);
         }
       } catch (erro) {
-        if (!ativo || versaoAtual !== versaoCargaRef.current) {
+        if (!ativo) {
           return;
         }
         if (erro instanceof ErroApi && erro.status === 401) {
@@ -172,7 +180,7 @@ export default function DiscoveryPage() {
           )
         );
       } finally {
-        if (ativo && versaoAtual === versaoCargaRef.current) {
+        if (ativo) {
           setCarregando(false);
         }
       }
@@ -189,14 +197,19 @@ export default function DiscoveryPage() {
     if (modoExibido === 'ZERO_API_MANUAL') {
       return { conectado: false, rotulo: 'Modo Zero-API' };
     }
+    if (!resumoIa.conectado) {
+      return { conectado: false, rotulo: 'BYOK pendente' };
+    }
     return {
-      conectado: resumoIa.conectado,
+      conectado: true,
       rotulo: resumoIa.rotuloSidebar,
     };
   }, [modoSelecionado, resumoIa, sessao?.modoExecucao]);
 
+  const projetoArquivado = projeto?.status === 'ARQUIVADO';
+
   async function aoIniciarSessao() {
-    if (projetoId === null || iniciandoRef.current) {
+    if (projetoId === null || projetoArquivado || mutacaoEmCursoRef.current) {
       return;
     }
 
@@ -206,7 +219,7 @@ export default function DiscoveryPage() {
       return;
     }
 
-    iniciandoRef.current = true;
+    mutacaoEmCursoRef.current = true;
     setIniciando(true);
     setErroInicio(null);
     setAvisoEncerramento(null);
@@ -216,33 +229,54 @@ export default function DiscoveryPage() {
         modoExecucao: modoSelecionado,
         contextoInicial: contextoInicial.trim(),
       });
+      if (!montadoRef.current) {
+        return;
+      }
       setSessao(novaSessao);
       setModoSelecionado(novaSessao.modoExecucao);
       setContextoInicial('');
     } catch (erro) {
+      if (!montadoRef.current) {
+        return;
+      }
       if (erro instanceof ErroApi && erro.status === 401) {
         sair();
         return;
       }
       if (erro instanceof ErroApi && erro.status === 409) {
-        const ativa = await buscarSessaoDiscoveryAtiva(projetoId).catch(() => null);
-        if (ativa) {
-          setSessao(ativa);
-          setModoSelecionado(ativa.modoExecucao);
-          return;
+        try {
+          const ativa = await buscarSessaoDiscoveryAtiva(projetoId);
+          if (!montadoRef.current) {
+            return;
+          }
+          if (ativa) {
+            setSessao(ativa);
+            setModoSelecionado(ativa.modoExecucao);
+            return;
+          }
+        } catch (erroAtiva) {
+          if (!montadoRef.current) {
+            return;
+          }
+          if (erroAtiva instanceof ErroApi && erroAtiva.status === 401) {
+            sair();
+            return;
+          }
         }
       }
       setErroInicio(
         obterMensagemErroDiscovery(erro, 'Não foi possível iniciar a sessão de Discovery.')
       );
     } finally {
-      iniciandoRef.current = false;
-      setIniciando(false);
+      mutacaoEmCursoRef.current = false;
+      if (montadoRef.current) {
+        setIniciando(false);
+      }
     }
   }
 
   async function aoEnviarResposta() {
-    if (projetoId === null || !sessao || enviandoRef.current) {
+    if (projetoId === null || !sessao || projetoArquivado || mutacaoEmCursoRef.current) {
       return;
     }
 
@@ -252,7 +286,7 @@ export default function DiscoveryPage() {
       return;
     }
 
-    enviandoRef.current = true;
+    mutacaoEmCursoRef.current = true;
     setEnviando(true);
     setErroEnvio(null);
 
@@ -261,9 +295,15 @@ export default function DiscoveryPage() {
         respostaUsuario: respostaAtual.trim(),
         jsonExternoValidado: null,
       });
+      if (!montadoRef.current) {
+        return;
+      }
       setSessao(atualizada);
       setRespostaAtual('');
     } catch (erro) {
+      if (!montadoRef.current) {
+        return;
+      }
       if (erro instanceof ErroApi && erro.status === 401) {
         sair();
         return;
@@ -272,22 +312,40 @@ export default function DiscoveryPage() {
         obterMensagemErroDiscovery(erro, 'Não foi possível enviar sua resposta neste turno.')
       );
     } finally {
-      enviandoRef.current = false;
-      setEnviando(false);
+      mutacaoEmCursoRef.current = false;
+      if (montadoRef.current) {
+        setEnviando(false);
+      }
     }
   }
 
   async function aoImportarJsonZeroApi(jsonBruto: string): Promise<void> {
-    if (projetoId === null || !sessao) {
-      return;
+    if (projetoId === null || !sessao || projetoArquivado) {
+      throw new Error('Sessão de Discovery indisponível para importação neste momento.');
+    }
+    if (mutacaoEmCursoRef.current) {
+      throw new Error('Aguarde a operação atual terminar antes de importar o JSON.');
     }
 
-    const atualizada = await registrarTurnoDiscovery(projetoId, sessao.id, {
-      respostaUsuario: null,
-      jsonExternoValidado: jsonBruto,
-    });
-    setSessao(atualizada);
+    mutacaoEmCursoRef.current = true;
+    setEnviando(true);
     setErroEnvio(null);
+
+    try {
+      const atualizada = await registrarTurnoDiscovery(projetoId, sessao.id, {
+        respostaUsuario: null,
+        jsonExternoValidado: jsonBruto,
+      });
+      if (!montadoRef.current) {
+        return;
+      }
+      setSessao(atualizada);
+    } finally {
+      mutacaoEmCursoRef.current = false;
+      if (montadoRef.current) {
+        setEnviando(false);
+      }
+    }
   }
 
   const fecharModalCancelamento = useCallback(() => {
@@ -295,22 +353,28 @@ export default function DiscoveryPage() {
   }, []);
 
   async function aoConfirmarCancelamento() {
-    if (projetoId === null || !sessao || cancelandoRef.current) {
+    if (projetoId === null || !sessao || mutacaoEmCursoRef.current) {
       return;
     }
 
-    cancelandoRef.current = true;
+    mutacaoEmCursoRef.current = true;
     setCancelando(true);
     setErroEnvio(null);
 
     try {
       await cancelarSessaoDiscovery(projetoId, sessao.id);
+      if (!montadoRef.current) {
+        return;
+      }
       setModalCancelamentoAberto(false);
       setSessao(null);
       setRespostaAtual('');
       setAvisoEncerramento(null);
       setModoSelecionado(resumoIa.conectado ? 'BYOK_API' : 'ZERO_API_MANUAL');
     } catch (erro) {
+      if (!montadoRef.current) {
+        return;
+      }
       if (erro instanceof ErroApi && erro.status === 401) {
         sair();
         return;
@@ -320,8 +384,10 @@ export default function DiscoveryPage() {
         obterMensagemErroDiscovery(erro, 'Não foi possível cancelar a sessão atual.')
       );
     } finally {
-      cancelandoRef.current = false;
-      setCancelando(false);
+      mutacaoEmCursoRef.current = false;
+      if (montadoRef.current) {
+        setCancelando(false);
+      }
     }
   }
 
@@ -331,20 +397,18 @@ export default function DiscoveryPage() {
     );
   }
 
-  const carregandoEfetivo = projetoId !== null && carregando;
-  const erroCargaEfetivo =
-    projetoId === null ? 'Identificador de projeto inválido.' : erroCarga;
   const modoAtivo: ModoExecucaoIa = sessao?.modoExecucao ?? modoSelecionado;
   const ehModoZeroApi = modoAtivo === 'ZERO_API_MANUAL';
   const badgeRelease = projeto ? formatarBadgeRelease(projeto.releaseAtiva) : null;
-  const contextoPromptZeroApi = sessao
-    ? `Turno ${sessao.totalTurnos} • ${sessao.mensagens.length} mensagens registradas`
-    : null;
+  const contextoPromptZeroApi = useMemo(
+    () => (sessao ? montarContextoPromptZeroApi(sessao) : null),
+    [sessao]
+  );
 
   return (
     <div className="layout-workspace">
       <SidebarProjeto
-        projetoId={projetoId ?? 0}
+        projetoId={projetoId}
         nomeProjeto={projeto?.nome ?? 'Projeto'}
         badgeRelease={badgeRelease}
         secaoAtiva="discovery"
@@ -374,7 +438,7 @@ export default function DiscoveryPage() {
               </p>
             </div>
 
-            {!carregandoEfetivo && !erroCargaEfetivo ? (
+            {!carregando && !erroCarga && !projetoArquivado ? (
               <div
                 className="discovery-seletor-wrapper"
                 title={
@@ -394,16 +458,27 @@ export default function DiscoveryPage() {
             ) : null}
           </header>
 
-          {carregandoEfetivo ? (
+          {carregando ? (
             <section className="discovery-estado-painel" aria-live="polite">
               <p className="discovery-estado-descricao">
                 Carregando entrevista de Discovery do projeto...
               </p>
             </section>
-          ) : erroCargaEfetivo ? (
+          ) : erroCarga ? (
             <section className="discovery-estado-painel" role="alert">
               <h2 className="discovery-estado-titulo">Não foi possível abrir o Discovery</h2>
-              <p className="discovery-estado-descricao">{erroCargaEfetivo}</p>
+              <p className="discovery-estado-descricao">{erroCarga}</p>
+              <Link to="/projetos" className="discovery-btn-primario">
+                Voltar para Meus Projetos
+              </Link>
+            </section>
+          ) : projetoArquivado ? (
+            <section className="discovery-estado-painel" role="status">
+              <h2 className="discovery-estado-titulo">Projeto arquivado</h2>
+              <p className="discovery-estado-descricao">
+                Este projeto está em modo somente leitura. Não é possível iniciar ou continuar
+                sessões de Discovery em projetos arquivados.
+              </p>
               <Link to="/projetos" className="discovery-btn-primario">
                 Voltar para Meus Projetos
               </Link>
@@ -472,6 +547,7 @@ export default function DiscoveryPage() {
               <div className="discovery-coluna-principal">
                 {ehModoZeroApi && projetoId !== null ? (
                   <PainelModoZeroApi
+                    key={`${projetoId}:DISCOVERY_TURNO:${sessao.id}`}
                     projetoId={projetoId}
                     etapa="DISCOVERY_TURNO"
                     sessaoDiscoveryId={sessao.id}

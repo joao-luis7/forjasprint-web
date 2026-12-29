@@ -63,7 +63,9 @@ export default function ModalConfirmacaoCancelamento({
     document.addEventListener('keydown', aoPressionarTecla);
     return () => {
       document.removeEventListener('keydown', aoPressionarTecla);
-      focoAnterior?.focus();
+      if (focoAnterior?.isConnected) {
+        focoAnterior.focus();
+      }
     };
   }, [onCancelar]);
 

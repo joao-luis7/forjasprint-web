@@ -13,7 +13,7 @@ export interface StatusIaSidebarProjeto {
 }
 
 export interface SidebarProjetoProps {
-  projetoId: number;
+  projetoId: number | null;
   nomeProjeto: string;
   badgeRelease: string | null;
   secaoAtiva: 'discovery' | 'escopo-prd';
@@ -71,19 +71,26 @@ export default function SidebarProjeto({
         <div className="sidebar-projeto-grupo">
           <span className="sidebar-projeto-grupo-titulo">PLANEJAMENTO</span>
 
-          <NavLink
-            to={`/projetos/${projetoId}/discovery`}
-            className={`sidebar-item${secaoAtiva === 'discovery' ? ' sidebar-item-ativo' : ''}`}
-            aria-current={secaoAtiva === 'discovery' ? 'page' : undefined}
-          >
-            <span
-              className={`sidebar-projeto-ponto${
-                secaoAtiva === 'discovery' ? ' sidebar-projeto-ponto-ativo' : ''
-              }`}
-              aria-hidden="true"
-            />
-            <span>Discovery</span>
-          </NavLink>
+          {projetoId !== null ? (
+            <NavLink
+              to={`/projetos/${projetoId}/discovery`}
+              className={`sidebar-item${secaoAtiva === 'discovery' ? ' sidebar-item-ativo' : ''}`}
+              aria-current={secaoAtiva === 'discovery' ? 'page' : undefined}
+            >
+              <span
+                className={`sidebar-projeto-ponto${
+                  secaoAtiva === 'discovery' ? ' sidebar-projeto-ponto-ativo' : ''
+                }`}
+                aria-hidden="true"
+              />
+              <span>Discovery</span>
+            </NavLink>
+          ) : (
+            <span className="sidebar-item sidebar-item-desabilitado" aria-disabled="true">
+              <span className="sidebar-projeto-ponto" aria-hidden="true" />
+              <span>Discovery</span>
+            </span>
+          )}
 
           <button
             type="button"

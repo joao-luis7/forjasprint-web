@@ -1,10 +1,12 @@
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
 import type {
   BlocoCompletudeDefinicao,
+  SessaoDiscoveryResponse,
   StatusBlocoCompletude,
 } from '../types/discovery.ts';
 
 export const LIMITE_CARACTERES_MENSAGEM_DISCOVERY = 8_000;
+const LIMITE_CARACTERES_CONTEXTO_PROMPT = 2_000;
 
 /**
  * Definicao ordenada dos 5 blocos do mapa de completude do PRD exibidos no Discovery.
@@ -26,7 +28,8 @@ export function validarTextoDiscovery(texto: string, nomeCampo: string): string 
     return `Informe ${nomeCampo} antes de enviar.`;
   }
   if (limpo.length > LIMITE_CARACTERES_MENSAGEM_DISCOVERY) {
-    return `${nomeCampo} deve ter no máximo ${LIMITE_CARACTERES_MENSAGEM_DISCOVERY} caracteres.`;
+    const campoCapitalizado = nomeCampo.charAt(0).toUpperCase() + nomeCampo.slice(1);
+    return `${campoCapitalizado} deve ter no máximo ${LIMITE_CARACTERES_MENSAGEM_DISCOVERY} caracteres.`;
   }
   return null;
 }
@@ -34,8 +37,8 @@ export function validarTextoDiscovery(texto: string, nomeCampo: string): string 
 /**
  * Normaliza status retornado pela API para o conjunto estrito esperado pela UI.
  */
-export function normalizarStatusBloco(valor: string): StatusBlocoCompletude {
-  const normalizado = valor.trim().toUpperCase();
+export function normalizarStatusBloco(valor?: string | null): StatusBlocoCompletude {
+  const normalizado = (valor ?? '').trim().toUpperCase();
   if (normalizado === 'COMPLETO') {
     return 'COMPLETO';
   }
@@ -75,29 +78,85 @@ export function obterIniciaisNome(nome?: string): string {
 }
 
 /**
- * Traduz erros da API de Discovery em mensagens claras e acionaveis para o usuario.
+ * Monta um resumo compacto da sessao (mapa de completude + historico recente) dentro do
+ * limite de 2000 caracteres do endpoint de prompts oficiais do Modo Zero-API.
+ */
+export function montarContextoPromptZeroApi(sessao: SessaoDiscoveryResponse): string {
+  const m = sessao.mapaCompletude;
+  const cabecalho = [
+    `Turno ${sessao.totalTurnos}.`,
+    `Mapa atual (${m.percentualGeral}%):`,
+    `problema=${m.problema},`,
+    `personas=${m.personas},`,
+    `requisitosFuncionais=${m.requisitosFuncionais},`,
+    `requisitosNaoFuncionais=${m.requisitosNaoFuncionais},`,
+    `regrasNegocio=${m.regrasNegocio}.`,
+    'Histórico recente:',
+  ].join(' ');
+
+  const ordenadas = [...sessao.mensagens].sort((a, b) => a.ordem - b.ordem || a.id - b.id);
+  const linhasSelecionadas: string[] = [];
+  let tamanhoAtual = cabecalho.length + 1;
+
+  for (let i = ordenadas.length - 1; i >= 0; i--) {
+    const msg = ordenadas[i];
+    const papel = msg.papel === 'ASSISTENTE' ? 'IA' : 'USUARIO';
+    const texto = msg.conteudo.replace(/\s+/g, ' ').trim();
+    const linha = `${papel}: ${texto}`;
+
+    if (tamanhoAtual + linha.length + 1 > LIMITE_CARACTERES_CONTEXTO_PROMPT) {
+      const espacoRestante = LIMITE_CARACTERES_CONTEXTO_PROMPT - tamanhoAtual - 4;
+      if (linhasSelecionadas.length === 0 && espacoRestante > 20) {
+        linhasSelecionadas.unshift(`${linha.slice(0, espacoRestante)}...`);
+      }
+      break;
+    }
+
+    linhasSelecionadas.unshift(linha);
+    tamanhoAtual += linha.length + 1;
+  }
+
+  return [cabecalho, ...linhasSelecionadas].join('\n').slice(0, LIMITE_CARACTERES_CONTEXTO_PROMPT);
+}
+
+/**
+ * Traduz erros da API de Discovery ou falha de rede em mensagens claras e acionaveis.
  */
 export function obterMensagemErroDiscovery(erro: unknown, mensagemPadrao: string): string {
   if (erro instanceof ErroApi) {
+    const ehFallbackGenericoCliente = erro.message === 'Nao foi possivel concluir a operacao.';
+
+    if (erro.campos.length > 0) {
+      const mensagensCampos = erro.campos
+        .map((item) => item?.mensagem?.trim())
+        .filter((msg): msg is string => Boolean(msg));
+      if (mensagensCampos.length > 0) {
+        return mensagensCampos.join(' ');
+      }
+    }
+
+    if (!ehFallbackGenericoCliente && erro.message) {
+      return erro.message;
+    }
+
     if (erro.status === 409) {
-      return (
-        erro.message ||
-        'Já existe uma sessão de Discovery em andamento para este projeto.'
-      );
+      return 'Já existe uma sessão de Discovery em andamento para este projeto.';
     }
     if (erro.status === 502) {
-      return (
-        erro.message ||
-        'O provedor de IA não respondeu no schema esperado após as retentativas automáticas. Tente novamente ou use o Modo Zero-API.'
-      );
+      return 'O provedor de IA não respondeu no schema esperado após as retentativas automáticas. Tente novamente ou use o Modo Zero-API.';
     }
     if (erro.status === 404) {
-      return erro.message || 'Projeto ou sessão de Discovery não encontrada.';
+      return 'Projeto ou sessão de Discovery não encontrada.';
     }
-    if (erro.campos.length > 0 && erro.campos[0]?.mensagem) {
-      return erro.campos[0].mensagem;
-    }
-    return erro.message || mensagemPadrao;
+    return mensagemPadrao;
+  }
+
+  if (erro instanceof TypeError) {
+    return 'Não foi possível conectar ao servidor. Verifique se a API está em execução.';
+  }
+
+  if (erro instanceof Error && erro.message) {
+    return erro.message;
   }
 
   return mensagemPadrao;

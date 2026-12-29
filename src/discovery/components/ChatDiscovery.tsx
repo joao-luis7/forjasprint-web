@@ -35,10 +35,10 @@ export default function ChatDiscovery({
 }: ChatDiscoveryProps) {
   const idResposta = useId();
   const fimMensagensRef = useRef<HTMLDivElement>(null);
-  const quantidadeAnteriorRef = useRef(0);
 
   const iniciaisUsuario = obterIniciaisNome(nomeUsuario);
   const mensagensOrdenadas = [...mensagens].sort((a, b) => a.ordem - b.ordem || a.id - b.id);
+  const quantidadeAnteriorRef = useRef(mensagensOrdenadas.length);
   const desabilitado = enviando || cancelando;
 
   useEffect(() => {

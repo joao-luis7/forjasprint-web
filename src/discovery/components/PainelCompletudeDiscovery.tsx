@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   BLOCOS_COMPLETUDE_PRD,
   normalizarStatusBloco,
@@ -21,7 +22,11 @@ export default function PainelCompletudeDiscovery({
   avisoEncerramento,
   onEncerrarEGerarPrd,
 }: PainelCompletudeDiscoveryProps) {
-  const percentual = Math.max(0, Math.min(100, Math.round(mapaCompletude.percentualGeral)));
+  const idNotaEncerrar = useId();
+  const percentualBruto = Number.isFinite(mapaCompletude.percentualGeral)
+    ? mapaCompletude.percentualGeral
+    : 0;
+  const percentual = Math.max(0, Math.min(100, Math.round(percentualBruto)));
 
   return (
     <aside className="discovery-completude-card" aria-label="Completude do escopo">
@@ -76,18 +81,16 @@ export default function PainelCompletudeDiscovery({
           type="button"
           className="discovery-btn-primario discovery-btn-largura-total"
           disabled={!podeEncerrar}
-          title={
-            podeEncerrar
-              ? 'Encerrar entrevista e gerar o Escopo / PRD'
-              : 'Conclua pelo menos 1 turno da entrevista para encerrar'
-          }
+          aria-describedby={idNotaEncerrar}
           onClick={onEncerrarEGerarPrd}
         >
           Encerrar e Gerar PRD
         </button>
 
-        <p className="discovery-completude-nota">
-          Lacunas abertas viram premissas explícitas no PRD.
+        <p id={idNotaEncerrar} className="discovery-completude-nota">
+          {podeEncerrar
+            ? 'Lacunas abertas viram premissas explícitas no PRD.'
+            : 'Conclua pelo menos 1 turno da entrevista para liberar o encerramento.'}
         </p>
 
         {avisoEncerramento ? (

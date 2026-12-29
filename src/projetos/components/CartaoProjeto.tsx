@@ -81,40 +81,32 @@ export default function CartaoProjeto({
     itens[proximoIndice]?.focus();
   }
 
-  function aoPressionarCard(evento: ReactKeyboardEvent<HTMLElement>) {
-    if (ehArquivado) {
-      return;
-    }
-    if (evento.target !== evento.currentTarget) {
-      return;
-    }
-    if (evento.key === 'Enter' || evento.key === ' ') {
-      evento.preventDefault();
-      onAbrir(projeto);
-    }
-  }
-
   return (
     <article
       className={`projetos-card${
         ehArquivado ? ' projetos-card-arquivado' : ' projetos-card-clicavel'
       }`}
-      role={!ehArquivado ? 'button' : undefined}
-      tabIndex={!ehArquivado ? 0 : undefined}
-      aria-label={!ehArquivado ? `Abrir projeto ${projeto.nome}` : undefined}
-      onClick={!ehArquivado ? () => onAbrir(projeto) : undefined}
-      onKeyDown={aoPressionarCard}
     >
       <div className="projetos-card-corpo">
         <div className="projetos-card-topo">
-          <h2 className="projetos-card-titulo">{projeto.nome}</h2>
+          <h2 className="projetos-card-titulo">
+            {!ehArquivado ? (
+              <button
+                type="button"
+                className="projetos-card-abrir-btn"
+                onClick={() => onAbrir(projeto)}
+              >
+                {projeto.nome}
+              </button>
+            ) : (
+              projeto.nome
+            )}
+          </h2>
 
           {!ehArquivado ? (
             <div
               className="projetos-menu-container"
               ref={menuRef}
-              onClick={(evento) => evento.stopPropagation()}
-              onKeyDown={(evento) => evento.stopPropagation()}
               onBlur={(evento) => {
                 if (
                   menuAberto &&
