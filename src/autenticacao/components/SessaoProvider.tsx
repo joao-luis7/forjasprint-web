@@ -35,6 +35,8 @@ function usuarioValido(usuario: unknown): usuario is UsuarioPerfil {
 export default function SessaoProvider({ children }: SessaoProviderProps) {
   const [usuario, setUsuario] = useState<UsuarioPerfil | null>(null);
   const [carregandoSessao, setCarregandoSessao] = useState<boolean>(() => Boolean(obterTokenSessao()));
+  // Contador monotonico incrementado em login/logout para descartar respostas atrasadas da
+  // hidratacao inicial (/autenticacao/eu) e evitar que sobrescrevam uma sessao mais recente.
   const versaoSessaoRef = useRef<number>(0);
 
   useEffect(() => {
@@ -62,6 +64,8 @@ export default function SessaoProvider({ children }: SessaoProviderProps) {
         if (!ativo || versaoSessaoRef.current !== versaoInicial) {
           return;
         }
+        // Limpa o token apenas em 401 (token invalido/expirado); falhas temporarias de rede ou 5xx
+        // preservam o token para nao derrubar a sessao durante reinicios rapidos do back-end.
         if (erro instanceof ErroApi && erro.status === 401) {
           limparTokenSessao();
         }
