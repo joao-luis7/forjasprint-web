@@ -17,6 +17,7 @@ export interface SidebarProjetoProps {
   nomeProjeto: string;
   badgeRelease: string | null;
   secaoAtiva: 'discovery' | 'escopo-prd';
+  prdAprovado?: boolean;
   statusIa: StatusIaSidebarProjeto;
   usuario: UsuarioResumoSidebarProjeto | null;
   onSair: () => void;
@@ -43,6 +44,7 @@ export default function SidebarProjeto({
   nomeProjeto,
   badgeRelease,
   secaoAtiva,
+  prdAprovado = false,
   statusIa,
   usuario,
   onSair,
@@ -92,15 +94,31 @@ export default function SidebarProjeto({
             </span>
           )}
 
-          <button
-            type="button"
-            disabled
-            className="sidebar-item sidebar-item-desabilitado"
-            title="Disponível na próxima etapa (PB-05)"
-          >
-            <span>Escopo / PRD</span>
-            <span className="sidebar-etiqueta-breve">Em breve</span>
-          </button>
+          {projetoId !== null ? (
+            <NavLink
+              to={`/projetos/${projetoId}/escopo-prd`}
+              className={`sidebar-item${secaoAtiva === 'escopo-prd' ? ' sidebar-item-ativo' : ''}`}
+              aria-current={secaoAtiva === 'escopo-prd' ? 'page' : undefined}
+            >
+              <span
+                className={`sidebar-projeto-ponto${
+                  secaoAtiva === 'escopo-prd' ? ' sidebar-projeto-ponto-ativo' : ''
+                }`}
+                aria-hidden="true"
+              />
+              <span>Escopo / PRD</span>
+              {prdAprovado ? (
+                <span className="sidebar-selo-aprovado" aria-label="Aprovado" title="PRD Aprovado">
+                  ✓
+                </span>
+              ) : null}
+            </NavLink>
+          ) : (
+            <span className="sidebar-item sidebar-item-desabilitado" aria-disabled="true">
+              <span className="sidebar-projeto-ponto" aria-hidden="true" />
+              <span>Escopo / PRD</span>
+            </span>
+          )}
 
           <button
             type="button"

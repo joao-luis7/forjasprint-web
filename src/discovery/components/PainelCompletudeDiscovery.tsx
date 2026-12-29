@@ -9,7 +9,8 @@ import type { MapaCompletudeDiscovery } from '../types/discovery.ts';
 interface PainelCompletudeDiscoveryProps {
   mapaCompletude: MapaCompletudeDiscovery;
   podeEncerrar: boolean;
-  avisoEncerramento: string | null;
+  gerandoPrd?: boolean;
+  erroGeracaoPrd?: string | null;
   onEncerrarEGerarPrd: () => void;
 }
 
@@ -19,7 +20,8 @@ interface PainelCompletudeDiscoveryProps {
 export default function PainelCompletudeDiscovery({
   mapaCompletude,
   podeEncerrar,
-  avisoEncerramento,
+  gerandoPrd = false,
+  erroGeracaoPrd = null,
   onEncerrarEGerarPrd,
 }: PainelCompletudeDiscoveryProps) {
   const idNotaEncerrar = useId();
@@ -80,11 +82,11 @@ export default function PainelCompletudeDiscovery({
         <button
           type="button"
           className="discovery-btn-primario discovery-btn-largura-total"
-          disabled={!podeEncerrar}
+          disabled={!podeEncerrar || gerandoPrd}
           aria-describedby={idNotaEncerrar}
           onClick={onEncerrarEGerarPrd}
         >
-          Encerrar e Gerar PRD
+          {gerandoPrd ? 'Gerando PRD...' : 'Encerrar e Gerar PRD'}
         </button>
 
         <p id={idNotaEncerrar} className="discovery-completude-nota">
@@ -93,9 +95,9 @@ export default function PainelCompletudeDiscovery({
             : 'Conclua pelo menos 1 turno da entrevista para liberar o encerramento.'}
         </p>
 
-        {avisoEncerramento ? (
-          <div className="discovery-aviso-pb05" role="status">
-            {avisoEncerramento}
+        {erroGeracaoPrd ? (
+          <div className="discovery-alerta discovery-alerta-erro" role="alert">
+            {erroGeracaoPrd}
           </div>
         ) : null}
       </div>

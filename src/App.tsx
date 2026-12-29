@@ -5,6 +5,7 @@ import CadastroPage from './autenticacao/pages/CadastroPage.tsx';
 import LoginPage from './autenticacao/pages/LoginPage.tsx';
 import ConfiguracoesIaPage from './configuracao-ia/pages/ConfiguracoesIaPage.tsx';
 import DiscoveryPage from './discovery/pages/DiscoveryPage.tsx';
+import EscopoPrdPage from './escopo-prd/pages/EscopoPrdPage.tsx';
 import ProjetosPage from './projetos/pages/ProjetosPage.tsx';
 import './autenticacao/assets/css/autenticacao.css';
 
@@ -31,6 +32,14 @@ export default function App() {
             element={
               <RotaPrivada>
                 <DiscoveryPage />
+              </RotaPrivada>
+            }
+          />
+          <Route
+            path="/projetos/:projetoId/escopo-prd"
+            element={
+              <RotaPrivada>
+                <EscopoPrdPage />
               </RotaPrivada>
             }
           />
