@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useSessao } from '../../autenticacao/services/contexto-sessao.ts';
 import { listarConfiguracoesIa } from '../../configuracao-ia/services/servico-configuracao-ia.ts';
 import {
@@ -10,7 +11,11 @@ import SidebarWorkspace from '../../infrastructure/components/SidebarWorkspace.t
 import CartaoProjeto from '../components/CartaoProjeto.tsx';
 import ModalConfirmacaoArquivamento from '../components/ModalConfirmacaoArquivamento.tsx';
 import ModalProjeto from '../components/ModalProjeto.tsx';
-import { arquivarProjeto, listarProjetos } from '../services/servico-projeto.ts';
+import {
+  arquivarProjeto,
+  listarProjetos,
+  obterRotaInicialProjeto,
+} from '../services/servico-projeto.ts';
 import { obterMensagemErroProjeto } from '../services/validacao-projeto.ts';
 import type {
   ProjetoResponse,
@@ -38,6 +43,7 @@ function resumirStatusByok(lista: ConfiguracaoIaResponse[]): StatusByokResumo {
  */
 export default function ProjetosPage() {
   const { usuario, sair } = useSessao();
+  const navigate = useNavigate();
 
   const [statusFiltro, setStatusFiltro] = useState<StatusProjeto>('ATIVO');
   const [termoBusca, setTermoBusca] = useState('');
@@ -420,6 +426,9 @@ export default function ProjetosPage() {
                 <CartaoProjeto
                   key={projeto.id}
                   projeto={projeto}
+                  onAbrir={(selecionado) =>
+                    navigate(obterRotaInicialProjeto(selecionado.id))
+                  }
                   onEditar={abrirModalEdicao}
                   onSolicitarArquivamento={setProjetoParaArquivar}
                 />

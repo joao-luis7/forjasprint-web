@@ -273,6 +273,15 @@
   border-color: var(--cor-borda-forte);
 }
 
+.projetos-card-clicavel {
+  cursor: pointer;
+}
+
+.projetos-card-clicavel:focus-visible {
+  outline: 2px solid var(--cor-primaria);
+  outline-offset: 2px;
+}
+
 .projetos-card-arquivado {
   opacity: 0.85;
 }

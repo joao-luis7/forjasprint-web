@@ -8,16 +8,18 @@ import type { ProjetoResponse } from '../types/projeto.ts';
 
 interface CartaoProjetoProps {
   projeto: ProjetoResponse;
+  onAbrir: (projeto: ProjetoResponse) => void;
   onEditar: (projeto: ProjetoResponse) => void;
   onSolicitarArquivamento: (projeto: ProjetoResponse) => void;
 }
 
 /**
  * Card enxuto de projeto no dashboard (max. 5 metadados visiveis - Lei de Miller).
- * Projetos arquivados sao exibidos em modo somente leitura (sem menu de acoes).
+ * Projetos arquivados sao exibidos em modo somente leitura (sem menu de acoes nem navegacao).
  */
 export default function CartaoProjeto({
   projeto,
+  onAbrir,
   onEditar,
   onSolicitarArquivamento,
 }: CartaoProjetoProps) {
@@ -79,9 +81,29 @@ export default function CartaoProjeto({
     itens[proximoIndice]?.focus();
   }
 
+  function aoPressionarCard(evento: ReactKeyboardEvent<HTMLElement>) {
+    if (ehArquivado) {
+      return;
+    }
+    if (evento.target !== evento.currentTarget) {
+      return;
+    }
+    if (evento.key === 'Enter' || evento.key === ' ') {
+      evento.preventDefault();
+      onAbrir(projeto);
+    }
+  }
+
   return (
     <article
-      className={`projetos-card${ehArquivado ? ' projetos-card-arquivado' : ''}`}
+      className={`projetos-card${
+        ehArquivado ? ' projetos-card-arquivado' : ' projetos-card-clicavel'
+      }`}
+      role={!ehArquivado ? 'button' : undefined}
+      tabIndex={!ehArquivado ? 0 : undefined}
+      aria-label={!ehArquivado ? `Abrir projeto ${projeto.nome}` : undefined}
+      onClick={!ehArquivado ? () => onAbrir(projeto) : undefined}
+      onKeyDown={aoPressionarCard}
     >
       <div className="projetos-card-corpo">
         <div className="projetos-card-topo">
@@ -91,6 +113,8 @@ export default function CartaoProjeto({
             <div
               className="projetos-menu-container"
               ref={menuRef}
+              onClick={(evento) => evento.stopPropagation()}
+              onKeyDown={(evento) => evento.stopPropagation()}
               onBlur={(evento) => {
                 if (
                   menuAberto &&
