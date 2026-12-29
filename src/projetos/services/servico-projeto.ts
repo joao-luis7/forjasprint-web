@@ -18,6 +18,22 @@ export function listarProjetos(status: StatusProjeto = 'ATIVO'): Promise<Projeto
 }
 
 /**
+ * Busca os detalhes de um projeto especifico pertencente ao usuario autenticado.
+ */
+export function buscarProjetoPorId(id: number): Promise<ProjetoResponse> {
+  return requisitarApi<ProjetoResponse>(`${RECURSO_PROJETOS}/${id}`, {
+    metodo: 'GET',
+  });
+}
+
+/**
+ * Resolve a rota inicial ao abrir um projeto (atualmente Discovery; evoluira no PB-05 para checar PRD).
+ */
+export function obterRotaInicialProjeto(projetoId: number): string {
+  return `/projetos/${projetoId}/discovery`;
+}
+
+/**
  * Cria um novo projeto no workspace (backend gera automaticamente a Release v1.0 - MVP).
  */
 export function criarProjeto(dados: ProjetoRequest): Promise<ProjetoResponse> {

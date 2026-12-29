@@ -8,16 +8,18 @@ import type { ProjetoResponse } from '../types/projeto.ts';
 
 interface CartaoProjetoProps {
   projeto: ProjetoResponse;
+  onAbrir: (projeto: ProjetoResponse) => void;
   onEditar: (projeto: ProjetoResponse) => void;
   onSolicitarArquivamento: (projeto: ProjetoResponse) => void;
 }
 
 /**
  * Card enxuto de projeto no dashboard (max. 5 metadados visiveis - Lei de Miller).
- * Projetos arquivados sao exibidos em modo somente leitura (sem menu de acoes).
+ * Projetos arquivados sao exibidos em modo somente leitura (sem menu de acoes nem navegacao).
  */
 export default function CartaoProjeto({
   projeto,
+  onAbrir,
   onEditar,
   onSolicitarArquivamento,
 }: CartaoProjetoProps) {
@@ -81,11 +83,25 @@ export default function CartaoProjeto({
 
   return (
     <article
-      className={`projetos-card${ehArquivado ? ' projetos-card-arquivado' : ''}`}
+      className={`projetos-card${
+        ehArquivado ? ' projetos-card-arquivado' : ' projetos-card-clicavel'
+      }`}
     >
       <div className="projetos-card-corpo">
         <div className="projetos-card-topo">
-          <h2 className="projetos-card-titulo">{projeto.nome}</h2>
+          <h2 className="projetos-card-titulo">
+            {!ehArquivado ? (
+              <button
+                type="button"
+                className="projetos-card-abrir-btn"
+                onClick={() => onAbrir(projeto)}
+              >
+                {projeto.nome}
+              </button>
+            ) : (
+              projeto.nome
+            )}
+          </h2>
 
           {!ehArquivado ? (
             <div

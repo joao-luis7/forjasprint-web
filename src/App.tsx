@@ -4,6 +4,7 @@ import SessaoProvider from './autenticacao/components/SessaoProvider.tsx';
 import CadastroPage from './autenticacao/pages/CadastroPage.tsx';
 import LoginPage from './autenticacao/pages/LoginPage.tsx';
 import ConfiguracoesIaPage from './configuracao-ia/pages/ConfiguracoesIaPage.tsx';
+import DiscoveryPage from './discovery/pages/DiscoveryPage.tsx';
 import ProjetosPage from './projetos/pages/ProjetosPage.tsx';
 import './autenticacao/assets/css/autenticacao.css';
 
@@ -22,6 +23,14 @@ export default function App() {
             element={
               <RotaPrivada>
                 <ProjetosPage />
+              </RotaPrivada>
+            }
+          />
+          <Route
+            path="/projetos/:projetoId/discovery"
+            element={
+              <RotaPrivada>
+                <DiscoveryPage />
               </RotaPrivada>
             }
           />

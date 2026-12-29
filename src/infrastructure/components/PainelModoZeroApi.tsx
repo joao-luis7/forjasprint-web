@@ -216,6 +216,8 @@ function PainelModoZeroApiConteudo({
     try {
       await onJsonValidado(conteudo, resultado);
       if (versaoAtual === versaoValidacaoRef.current) {
+        setJsonBruto('');
+        setResultadoErro(null);
         setSucessoValidacao(true);
       }
     } catch (erro) {
