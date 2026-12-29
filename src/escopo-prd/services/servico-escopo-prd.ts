@@ -1,4 +1,5 @@
 import { requisitarApi } from '../../infrastructure/api/cliente-http.ts';
+import { solicitarGeracaoPrd } from '../../infrastructure/services/servico-resumo-prd.ts';
 import type {
   AtualizarEscopoPrdRequest,
   EscopoPrdResponse,
@@ -34,10 +35,7 @@ export function gerarEscopoPrd(
   projetoId: number,
   dados: GerarEscopoPrdRequest
 ): Promise<EscopoPrdResponse> {
-  return requisitarApi<EscopoPrdResponse>(`${caminhoPrd(projetoId)}/gerar`, {
-    metodo: 'POST',
-    corpo: dados,
-  });
+  return solicitarGeracaoPrd<EscopoPrdResponse>(projetoId, dados);
 }
 
 /**

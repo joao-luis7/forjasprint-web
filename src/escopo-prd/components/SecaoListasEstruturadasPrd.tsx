@@ -22,6 +22,7 @@ interface SecaoListasEstruturadasPrdProps {
   podeEditar: boolean;
   prdJaAprovado: boolean;
   salvando: boolean;
+  erroServidor?: string | null;
   onIniciarEdicao: (secao: SecaoEditavelPrd) => void;
   onCancelarEdicao: () => void;
   onSalvarConteudo: (proximoConteudo: ConteudoEstruturadoPrd) => Promise<void>;
@@ -37,6 +38,7 @@ export default function SecaoListasEstruturadasPrd({
   podeEditar,
   prdJaAprovado,
   salvando,
+  erroServidor = null,
   onIniciarEdicao,
   onCancelarEdicao,
   onSalvarConteudo,
@@ -183,11 +185,12 @@ export default function SecaoListasEstruturadasPrd({
   }
 
   function renderizarRodapeEditor(onSalvar: () => Promise<void>) {
+    const mensagemErro = erroLocal ?? erroServidor;
     return (
       <>
-        {erroLocal ? (
+        {mensagemErro ? (
           <div className="prd-alerta-erro" role="alert">
-            {erroLocal}
+            {mensagemErro}
           </div>
         ) : null}
         <div className="prd-editor-acoes">
@@ -270,8 +273,8 @@ export default function SecaoListasEstruturadasPrd({
                     }
                     className="prd-input"
                   />
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     aria-label={`Dor principal da persona ${indice + 1}`}
                     placeholder="Dor principal"
                     maxLength={LIMITES_PRD.dorPersona}
@@ -284,12 +287,13 @@ export default function SecaoListasEstruturadasPrd({
                         )
                       )
                     }
-                    className="prd-input"
+                    className="prd-textarea"
                   />
                 </div>
                 <button
                   type="button"
                   className="prd-btn-remover"
+                  aria-label={`Remover persona ${indice + 1}`}
                   disabled={salvando || personasEdit.length <= 1}
                   onClick={() =>
                     setPersonasEdit((lista) => lista.filter((_, i) => i !== indice))
@@ -386,8 +390,8 @@ export default function SecaoListasEstruturadasPrd({
                     }
                     className="prd-input"
                   />
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     aria-label={`Descrição do RF ${indice + 1}`}
                     placeholder="Descrição do requisito funcional"
                     maxLength={LIMITES_PRD.descricaoItem}
@@ -400,12 +404,13 @@ export default function SecaoListasEstruturadasPrd({
                         )
                       )
                     }
-                    className="prd-input prd-input-expandido"
+                    className="prd-textarea prd-input-expandido"
                   />
                 </div>
                 <button
                   type="button"
                   className="prd-btn-remover"
+                  aria-label={`Remover requisito funcional ${indice + 1}`}
                   disabled={salvando || rfsEdit.length <= 1}
                   onClick={() => setRfsEdit((lista) => lista.filter((_, i) => i !== indice))}
                 >
@@ -510,8 +515,8 @@ export default function SecaoListasEstruturadasPrd({
                     }
                     className="prd-input"
                   />
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     aria-label={`Métrica verificável do RNF ${indice + 1}`}
                     placeholder="Métrica verificável"
                     maxLength={LIMITES_PRD.metricaRnf}
@@ -524,12 +529,13 @@ export default function SecaoListasEstruturadasPrd({
                         )
                       )
                     }
-                    className="prd-input prd-input-expandido"
+                    className="prd-textarea prd-input-expandido"
                   />
                 </div>
                 <button
                   type="button"
                   className="prd-btn-remover"
+                  aria-label={`Remover RNF ${indice + 1}`}
                   disabled={salvando || rnfsEdit.length <= 1}
                   onClick={() => setRnfsEdit((lista) => lista.filter((_, i) => i !== indice))}
                 >
@@ -616,8 +622,8 @@ export default function SecaoListasEstruturadasPrd({
                     }
                     className="prd-input codigo-mono"
                   />
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     aria-label={`Descrição da RN ${indice + 1}`}
                     placeholder="Descrição da regra de negócio"
                     maxLength={LIMITES_PRD.descricaoItem}
@@ -630,12 +636,13 @@ export default function SecaoListasEstruturadasPrd({
                         )
                       )
                     }
-                    className="prd-input"
+                    className="prd-textarea"
                   />
                 </div>
                 <button
                   type="button"
                   className="prd-btn-remover"
+                  aria-label={`Remover regra de negócio ${indice + 1}`}
                   disabled={salvando || rnsEdit.length <= 1}
                   onClick={() => setRnsEdit((lista) => lista.filter((_, i) => i !== indice))}
                 >
@@ -720,6 +727,7 @@ export default function SecaoListasEstruturadasPrd({
                 <button
                   type="button"
                   className="prd-btn-remover"
+                  aria-label={`Remover item fora do escopo ${indice + 1}`}
                   disabled={salvando}
                   onClick={() =>
                     setForaEscopoEdit((lista) => lista.filter((_, i) => i !== indice))
@@ -788,8 +796,8 @@ export default function SecaoListasEstruturadasPrd({
             {renderizarNotaReaprovacao()}
             {premissasEdit.map((item, indice) => (
               <div key={indice} className="prd-editor-item-linha">
-                <input
-                  type="text"
+                <textarea
+                  rows={2}
                   aria-label={`Premissa em aberto ${indice + 1}`}
                   placeholder="Descreva a premissa em aberto"
                   maxLength={LIMITES_PRD.itemPremissa}
@@ -800,11 +808,12 @@ export default function SecaoListasEstruturadasPrd({
                       lista.map((atual, i) => (i === indice ? evento.target.value : atual))
                     )
                   }
-                  className="prd-input prd-input-expandido"
+                  className="prd-textarea prd-input-expandido"
                 />
                 <button
                   type="button"
                   className="prd-btn-remover"
+                  aria-label={`Remover premissa em aberto ${indice + 1}`}
                   disabled={salvando}
                   onClick={() =>
                     setPremissasEdit((lista) => lista.filter((_, i) => i !== indice))

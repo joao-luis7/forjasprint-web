@@ -9,6 +9,7 @@ interface SecaoCadeiaValorPrdProps {
   podeEditar: boolean;
   prdJaAprovado: boolean;
   salvando: boolean;
+  erroServidor?: string | null;
   onIniciarEdicao: () => void;
   onCancelarEdicao: () => void;
   onSalvar: (dados: { problema: string; necessidade: string; visao: string }) => Promise<void>;
@@ -25,6 +26,7 @@ export default function SecaoCadeiaValorPrd({
   podeEditar,
   prdJaAprovado,
   salvando,
+  erroServidor = null,
   onIniciarEdicao,
   onCancelarEdicao,
   onSalvar,
@@ -128,9 +130,9 @@ export default function SecaoCadeiaValorPrd({
             />
           </div>
 
-          {erroLocal ? (
+          {erroLocal || erroServidor ? (
             <div className="prd-alerta-erro" role="alert">
-              {erroLocal}
+              {erroLocal ?? erroServidor}
             </div>
           ) : null}
 

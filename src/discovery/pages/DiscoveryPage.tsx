@@ -7,10 +7,11 @@ import {
   type ConfiguracaoIaResponse,
 } from '../../configuracao-ia/types/configuracao-ia.ts';
 import {
-  buscarPrdMaisRecente,
-  gerarEscopoPrd,
-} from '../../escopo-prd/services/servico-escopo-prd.ts';
-import { obterMensagemErroPrd } from '../../escopo-prd/services/validacao-escopo-prd.ts';
+  buscarPrdAprovadoAtual,
+  extrairProjetoIdValido,
+  obterMensagemErroGeracaoPrd,
+  solicitarGeracaoPrd,
+} from '../../infrastructure/services/servico-resumo-prd.ts';
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
 import PainelModoZeroApi from '../../infrastructure/components/PainelModoZeroApi.tsx';
 import SeletorModoIa from '../../infrastructure/components/SeletorModoIa.tsx';
@@ -64,14 +65,6 @@ function resumirConfiguracaoIa(lista: ConfiguracaoIaResponse[]): ResumoIaLocal {
     rotuloSidebar: `${padrao.modeloPadrao} • OK`,
     descricaoSeletor: `Executar usando ${nome} (${padrao.modeloPadrao})`,
   };
-}
-
-function extrairProjetoIdValido(valorBruto?: string): number | null {
-  if (!valorBruto || !/^\d+$/.test(valorBruto)) {
-    return null;
-  }
-  const numero = Number(valorBruto);
-  return Number.isSafeInteger(numero) && numero > 0 ? numero : null;
 }
 
 /**
@@ -138,14 +131,14 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     }
   }, []);
 
-  const buscarPrdMaisRecenteSeguro = useCallback(async (idProjeto: number) => {
+  const buscarPrdAprovadoSeguro = useCallback(async (idProjeto: number): Promise<boolean> => {
     try {
-      return await buscarPrdMaisRecente(idProjeto);
+      return await buscarPrdAprovadoAtual(idProjeto);
     } catch (erro) {
       if (erro instanceof ErroApi && erro.status === 401) {
         throw erro;
       }
-      return null;
+      return false;
     }
   }, []);
 
@@ -159,11 +152,11 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
 
     async function carregarTela() {
       try {
-        const [dadosProjeto, sessaoAtiva, resumoByok, prdAtual] = await Promise.all([
+        const [dadosProjeto, sessaoAtiva, resumoByok, estaPrdAprovado] = await Promise.all([
           buscarProjetoPorId(idValido),
           buscarSessaoDiscoveryAtiva(idValido),
           buscarResumoIaSeguro(),
-          buscarPrdMaisRecenteSeguro(idValido),
+          buscarPrdAprovadoSeguro(idValido),
         ]);
 
         if (!ativo) {
@@ -172,7 +165,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
 
         setProjeto(dadosProjeto);
         setSessao(sessaoAtiva);
-        setPrdAprovado(Boolean(prdAtual?.aprovado));
+        setPrdAprovado(estaPrdAprovado);
 
         if (resumoByok) {
           setResumoIa(resumoByok);
@@ -211,7 +204,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     return () => {
       ativo = false;
     };
-  }, [projetoId, buscarResumoIaSeguro, buscarPrdMaisRecenteSeguro, sair]);
+  }, [projetoId, buscarResumoIaSeguro, buscarPrdAprovadoSeguro, sair]);
 
   const statusIaSidebar = useMemo<StatusIaSidebarProjeto>(() => {
     const modoExibido = sessao?.modoExecucao ?? modoSelecionado;
@@ -427,7 +420,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     setErroGeracaoPrd(null);
 
     try {
-      await gerarEscopoPrd(projetoId, {
+      await solicitarGeracaoPrd(projetoId, {
         sessaoDiscoveryId: sessao.id,
         modoExecucao: 'BYOK_API',
         jsonExternoValidado: null,
@@ -445,7 +438,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
         return;
       }
       setErroGeracaoPrd(
-        obterMensagemErroPrd(
+        obterMensagemErroGeracaoPrd(
           erro,
           'Não foi possível gerar o Escopo / PRD. Sua sessão de Discovery foi preservada.'
         )
@@ -625,6 +618,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
                   resposta={respostaAtual}
                   enviando={enviando}
                   cancelando={cancelando}
+                  gerandoPrd={gerandoPrd}
                   modoZeroApi={ehModoZeroApi}
                   erroEnvio={erroEnvio}
                   onAlterarResposta={setRespostaAtual}

@@ -12,6 +12,7 @@ import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
 import SidebarProjeto, {
   type StatusIaSidebarProjeto,
 } from '../../infrastructure/components/SidebarProjeto.tsx';
+import { extrairProjetoIdValido } from '../../infrastructure/services/servico-resumo-prd.ts';
 import { buscarProjetoPorId } from '../../projetos/services/servico-projeto.ts';
 import { formatarBadgeRelease } from '../../projetos/services/validacao-projeto.ts';
 import type { ProjetoResponse } from '../../projetos/types/projeto.ts';
@@ -61,14 +62,6 @@ function resumirConfiguracaoIa(lista: ConfiguracaoIaResponse[]): ResumoIaLocal {
     rotuloSidebar: `${padrao.modeloPadrao} • OK`,
     descricaoSeletor: `Executar usando ${nome} (${padrao.modeloPadrao})`,
   };
-}
-
-function extrairProjetoIdValido(valorBruto?: string): number | null {
-  if (!valorBruto || !/^\d+$/.test(valorBruto)) {
-    return null;
-  }
-  const numero = Number(valorBruto);
-  return Number.isSafeInteger(numero) && numero > 0 ? numero : null;
 }
 
 /**
@@ -380,6 +373,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
   }
 
   function aoRevisarPremissas() {
+    setErroAcao(null);
     setSecaoEmEdicao('premissasEmAberto');
     document.getElementById('secao-premissas-prd')?.scrollIntoView({ behavior: 'smooth' });
   }
@@ -413,7 +407,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
                         aria-label="Selecionar versão do Escopo/PRD"
                         className="prd-seletor-versao codigo-mono"
                         value={prdSelecionado.id}
-                        disabled={salvando || aprovando}
+                        disabled={salvando || aprovando || gerando}
                         onChange={(evento) => {
                           setPrdSelecionadoId(Number(evento.target.value));
                           setSecaoEmEdicao(null);
@@ -459,6 +453,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
                   disabled={
                     aprovando ||
                     salvando ||
+                    gerando ||
                     !ehVersaoAtual ||
                     prdSelecionado.aprovado ||
                     projetoArquivado ||
@@ -510,6 +505,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
                   byokDisponivel={resumoIa.conectado}
                   descricaoByok={resumoIa.descricaoSeletor}
                   gerando={gerando}
+                  desabilitado={salvando || aprovando || secaoEmEdicao !== null}
                   erroGeracao={erroGeracao}
                   onGerarByok={aoGerarByok}
                   onImportarZeroApi={aoImportarZeroApi}
@@ -523,7 +519,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
                 </div>
               ) : null}
 
-              {erroAcao ? (
+              {erroAcao && secaoEmEdicao === null ? (
                 <div className="prd-alerta-erro" role="alert">
                   {erroAcao}
                 </div>
@@ -553,12 +549,16 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
                       emEdicao={secaoEmEdicao === 'cadeiaValor'}
                       podeEditar={podeEditarPrd && secaoEmEdicao === null}
                       prdJaAprovado={prdSelecionado.aprovado}
-                      salvando={salvando}
+                      salvando={salvando || gerando}
+                      erroServidor={secaoEmEdicao === 'cadeiaValor' ? erroAcao : null}
                       onIniciarEdicao={() => {
                         setErroAcao(null);
                         setSecaoEmEdicao('cadeiaValor');
                       }}
-                      onCancelarEdicao={() => setSecaoEmEdicao(null)}
+                      onCancelarEdicao={() => {
+                        setErroAcao(null);
+                        setSecaoEmEdicao(null);
+                      }}
                       onSalvar={(dados) =>
                         persistirAtualizacaoPrd(
                           dados.problema,
@@ -574,12 +574,16 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
                       secaoEmEdicao={secaoEmEdicao}
                       podeEditar={podeEditarPrd}
                       prdJaAprovado={prdSelecionado.aprovado}
-                      salvando={salvando}
+                      salvando={salvando || gerando}
+                      erroServidor={erroAcao}
                       onIniciarEdicao={(secao) => {
                         setErroAcao(null);
                         setSecaoEmEdicao(secao);
                       }}
-                      onCancelarEdicao={() => setSecaoEmEdicao(null)}
+                      onCancelarEdicao={() => {
+                        setErroAcao(null);
+                        setSecaoEmEdicao(null);
+                      }}
                       onSalvarConteudo={(proximoConteudo) =>
                         persistirAtualizacaoPrd(
                           prdSelecionado.problema,

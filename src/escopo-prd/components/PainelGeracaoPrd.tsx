@@ -13,6 +13,7 @@ interface PainelGeracaoPrdProps {
   byokDisponivel: boolean;
   descricaoByok: string;
   gerando: boolean;
+  desabilitado?: boolean;
   erroGeracao: string | null;
   onGerarByok: (sessaoDiscoveryId: number) => Promise<void>;
   onImportarZeroApi: (sessaoDiscoveryId: number, jsonBruto: string) => Promise<void>;
@@ -29,6 +30,7 @@ export default function PainelGeracaoPrd({
   byokDisponivel,
   descricaoByok,
   gerando,
+  desabilitado = false,
   erroGeracao,
   onGerarByok,
   onImportarZeroApi,
@@ -99,11 +101,11 @@ export default function PainelGeracaoPrd({
           onChange={setModoGeracao}
           byokDisponivel={byokDisponivel}
           descricaoByok={descricaoByok}
-          desabilitado={gerando}
+          desabilitado={gerando || desabilitado}
         />
       </div>
 
-      {erroGeracao ? (
+      {modoGeracao === 'BYOK_API' && erroGeracao ? (
         <div className="prd-alerta-erro" role="alert">
           {erroGeracao}
         </div>
@@ -131,7 +133,7 @@ export default function PainelGeracaoPrd({
           <button
             type="button"
             className="prd-btn-primario"
-            disabled={gerando || !byokDisponivel}
+            disabled={gerando || desabilitado || !byokDisponivel}
             onClick={() => void onGerarByok(sessaoAtiva.id)}
           >
             {gerando ? 'Gerando e validando PRD...' : 'Gerar Escopo / PRD com IA'}
@@ -144,7 +146,7 @@ export default function PainelGeracaoPrd({
           etapa="ESCOPO_PRD"
           sessaoDiscoveryId={sessaoAtiva.id}
           contextoAdicional={contextoPrompt}
-          textoBotaoValidar={gerando ? 'Gerando PRD...' : 'Validar e Gerar PRD'}
+          textoBotaoValidar="Validar e Gerar PRD"
           onJsonValidado={(jsonBruto) => onImportarZeroApi(sessaoAtiva.id, jsonBruto)}
           onSessaoExpirada={onSessaoExpirada}
         />

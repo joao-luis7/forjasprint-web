@@ -1,4 +1,4 @@
-import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import { obterMensagemErroGeracaoPrd } from '../../infrastructure/services/servico-resumo-prd.ts';
 import type { ModoExecucaoIa } from '../../infrastructure/types/orquestracao-ia.ts';
 import type {
   PersonaPrd,
@@ -172,41 +172,5 @@ export function obterRotuloOrigemGeracao(origem: ModoExecucaoIa): string {
  * Traduz erros da API de Escopo/PRD ou falha de rede em mensagens claras ao usuario.
  */
 export function obterMensagemErroPrd(erro: unknown, mensagemPadrao: string): string {
-  if (erro instanceof ErroApi) {
-    const ehFallbackGenericoCliente = erro.message === 'Nao foi possivel concluir a operacao.';
-
-    if (erro.campos.length > 0) {
-      const mensagensCampos = erro.campos
-        .map((item) => item?.mensagem?.trim())
-        .filter((msg): msg is string => Boolean(msg));
-      if (mensagensCampos.length > 0) {
-        return mensagensCampos.join(' ');
-      }
-    }
-
-    if (!ehFallbackGenericoCliente && erro.message) {
-      return erro.message;
-    }
-
-    if (erro.status === 422) {
-      return 'A resposta da IA não atendeu ao schema oficial do PRD após as retentativas automáticas. Sua sessão de Discovery foi preservada; tente novamente ou use o Modo Zero-API.';
-    }
-    if (erro.status === 502) {
-      return 'O provedor de IA configurado falhou ao gerar o PRD. Sua sessão de Discovery foi preservada; tente novamente ou use o Modo Zero-API.';
-    }
-    if (erro.status === 404) {
-      return 'Projeto ou versão de Escopo/PRD não encontrada.';
-    }
-    return mensagemPadrao;
-  }
-
-  if (erro instanceof TypeError) {
-    return 'Não foi possível conectar ao servidor. Verifique se a API está em execução.';
-  }
-
-  if (erro instanceof Error && erro.message) {
-    return erro.message;
-  }
-
-  return mensagemPadrao;
+  return obterMensagemErroGeracaoPrd(erro, mensagemPadrao);
 }
