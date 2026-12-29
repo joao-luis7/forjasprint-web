@@ -1,0 +1,518 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useSessao } from '../../autenticacao/services/contexto-sessao.ts';
+import { listarConfiguracoesIa } from '../../configuracao-ia/services/servico-configuracao-ia.ts';
+import {
+  MAPA_PROVEDORES_IA,
+  type ConfiguracaoIaResponse,
+} from '../../configuracao-ia/types/configuracao-ia.ts';
+import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import PainelModoZeroApi from '../../infrastructure/components/PainelModoZeroApi.tsx';
+import SeletorModoIa from '../../infrastructure/components/SeletorModoIa.tsx';
+import SidebarProjeto, {
+  type StatusIaSidebarProjeto,
+} from '../../infrastructure/components/SidebarProjeto.tsx';
+import type { ModoExecucaoIa } from '../../infrastructure/types/orquestracao-ia.ts';
+import { buscarProjetoPorId } from '../../projetos/services/servico-projeto.ts';
+import { formatarBadgeRelease } from '../../projetos/services/validacao-projeto.ts';
+import type { ProjetoResponse } from '../../projetos/types/projeto.ts';
+import ChatDiscovery from '../components/ChatDiscovery.tsx';
+import ModalConfirmacaoCancelamento from '../components/ModalConfirmacaoCancelamento.tsx';
+import PainelCompletudeDiscovery from '../components/PainelCompletudeDiscovery.tsx';
+import {
+  buscarSessaoDiscoveryAtiva,
+  cancelarSessaoDiscovery,
+  iniciarSessaoDiscovery,
+  registrarTurnoDiscovery,
+} from '../services/servico-discovery.ts';
+import {
+  LIMITE_CARACTERES_MENSAGEM_DISCOVERY,
+  obterMensagemErroDiscovery,
+  validarTextoDiscovery,
+} from '../services/validacao-discovery.ts';
+import type { SessaoDiscoveryResponse } from '../types/discovery.ts';
+import '../assets/css/discovery.css';
+
+interface ResumoIaLocal {
+  conectado: boolean;
+  rotuloSidebar: string;
+  descricaoSeletor: string;
+}
+
+const RESUMO_IA_INICIAL: ResumoIaLocal = {
+  conectado: false,
+  rotuloSidebar: 'Modo Zero-API',
+  descricaoSeletor:
+    'Nenhuma chave BYOK ativa configurada. Configure em IA (BYOK) ou use o Modo Zero-API.',
+};
+
+function resumirConfiguracaoIa(lista: ConfiguracaoIaResponse[]): ResumoIaLocal {
+  const ativas = lista.filter((item) => item.ativo);
+  if (ativas.length === 0) {
+    return RESUMO_IA_INICIAL;
+  }
+  const padrao = ativas.find((item) => item.padraoWorkspace) ?? ativas[0];
+  const nome = MAPA_PROVEDORES_IA[padrao.provedor]?.nomeExibicao ?? padrao.provedor;
+  return {
+    conectado: true,
+    rotuloSidebar: `${padrao.modeloPadrao} • OK`,
+    descricaoSeletor: `Executar usando ${nome} (${padrao.modeloPadrao})`,
+  };
+}
+
+function extrairProjetoIdValido(valorBruto?: string): number | null {
+  if (!valorBruto || !/^\d+$/.test(valorBruto)) {
+    return null;
+  }
+  const numero = Number(valorBruto);
+  return Number.isSafeInteger(numero) && numero > 0 ? numero : null;
+}
+
+/**
+ * Tela de Discovery Adaptativo do projeto (PB-04):
+ * - Carrega projeto, sessao ativa e resumo de IA em paralelo via Promise.all.
+ * - Suporta execucao dual (BYOK_API e ZERO_API_MANUAL com PainelModoZeroApi embutido).
+ */
+export default function DiscoveryPage() {
+  const { projetoId: projetoIdParam } = useParams<{ projetoId: string }>();
+  const { usuario, sair } = useSessao();
+  const idContextoInicial = useId();
+
+  const projetoId = extrairProjetoIdValido(projetoIdParam);
+
+  const [projeto, setProjeto] = useState<ProjetoResponse | null>(null);
+  const [sessao, setSessao] = useState<SessaoDiscoveryResponse | null>(null);
+  const [resumoIa, setResumoIa] = useState<ResumoIaLocal>(RESUMO_IA_INICIAL);
+
+  const [modoSelecionado, setModoSelecionado] = useState<ModoExecucaoIa>('ZERO_API_MANUAL');
+  const [contextoInicial, setContextoInicial] = useState('');
+  const [respostaAtual, setRespostaAtual] = useState('');
+
+  const [carregando, setCarregando] = useState(true);
+  const [erroCarga, setErroCarga] = useState<string | null>(null);
+  const [iniciando, setIniciando] = useState(false);
+  const [erroInicio, setErroInicio] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [erroEnvio, setErroEnvio] = useState<string | null>(null);
+  const [modalCancelamentoAberto, setModalCancelamentoAberto] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+  const [avisoEncerramento, setAvisoEncerramento] = useState<string | null>(null);
+
+  const versaoCargaRef = useRef(0);
+  const iniciandoRef = useRef(false);
+  const enviandoRef = useRef(false);
+  const cancelandoRef = useRef(false);
+
+  const buscarResumoIaSeguro = useCallback(async (): Promise<ResumoIaLocal | null> => {
+    try {
+      const lista = await listarConfiguracoesIa();
+      return resumirConfiguracaoIa(Array.isArray(lista) ? lista : []);
+    } catch (erro) {
+      if (erro instanceof ErroApi && erro.status === 401) {
+        throw erro;
+      }
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (projetoId === null) {
+      return;
+    }
+
+    const idValido = projetoId;
+    let ativo = true;
+    const versaoAtual = ++versaoCargaRef.current;
+
+    async function carregarTela() {
+      setCarregando(true);
+      setErroCarga(null);
+      setErroInicio(null);
+      setErroEnvio(null);
+      setAvisoEncerramento(null);
+
+      try {
+        const [dadosProjeto, sessaoAtiva, resumoByok] = await Promise.all([
+          buscarProjetoPorId(idValido),
+          buscarSessaoDiscoveryAtiva(idValido),
+          buscarResumoIaSeguro(),
+        ]);
+
+        if (!ativo || versaoAtual !== versaoCargaRef.current) {
+          return;
+        }
+
+        setProjeto(dadosProjeto);
+        setSessao(sessaoAtiva);
+
+        if (resumoByok) {
+          setResumoIa(resumoByok);
+          if (!sessaoAtiva) {
+            setModoSelecionado(resumoByok.conectado ? 'BYOK_API' : 'ZERO_API_MANUAL');
+          }
+        } else if (!sessaoAtiva) {
+          setModoSelecionado('ZERO_API_MANUAL');
+        }
+
+        if (sessaoAtiva) {
+          setModoSelecionado(sessaoAtiva.modoExecucao);
+        }
+      } catch (erro) {
+        if (!ativo || versaoAtual !== versaoCargaRef.current) {
+          return;
+        }
+        if (erro instanceof ErroApi && erro.status === 401) {
+          sair();
+          return;
+        }
+        setErroCarga(
+          obterMensagemErroDiscovery(
+            erro,
+            'Não foi possível carregar os dados de Discovery deste projeto.'
+          )
+        );
+      } finally {
+        if (ativo && versaoAtual === versaoCargaRef.current) {
+          setCarregando(false);
+        }
+      }
+    }
+
+    void carregarTela();
+    return () => {
+      ativo = false;
+    };
+  }, [projetoId, buscarResumoIaSeguro, sair]);
+
+  const statusIaSidebar = useMemo<StatusIaSidebarProjeto>(() => {
+    const modoExibido = sessao?.modoExecucao ?? modoSelecionado;
+    if (modoExibido === 'ZERO_API_MANUAL') {
+      return { conectado: false, rotulo: 'Modo Zero-API' };
+    }
+    return {
+      conectado: resumoIa.conectado,
+      rotulo: resumoIa.rotuloSidebar,
+    };
+  }, [modoSelecionado, resumoIa, sessao?.modoExecucao]);
+
+  async function aoIniciarSessao() {
+    if (projetoId === null || iniciandoRef.current) {
+      return;
+    }
+
+    const erroValidacao = validarTextoDiscovery(contextoInicial, 'o contexto inicial do produto');
+    if (erroValidacao) {
+      setErroInicio(erroValidacao);
+      return;
+    }
+
+    iniciandoRef.current = true;
+    setIniciando(true);
+    setErroInicio(null);
+    setAvisoEncerramento(null);
+
+    try {
+      const novaSessao = await iniciarSessaoDiscovery(projetoId, {
+        modoExecucao: modoSelecionado,
+        contextoInicial: contextoInicial.trim(),
+      });
+      setSessao(novaSessao);
+      setModoSelecionado(novaSessao.modoExecucao);
+      setContextoInicial('');
+    } catch (erro) {
+      if (erro instanceof ErroApi && erro.status === 401) {
+        sair();
+        return;
+      }
+      if (erro instanceof ErroApi && erro.status === 409) {
+        const ativa = await buscarSessaoDiscoveryAtiva(projetoId).catch(() => null);
+        if (ativa) {
+          setSessao(ativa);
+          setModoSelecionado(ativa.modoExecucao);
+          return;
+        }
+      }
+      setErroInicio(
+        obterMensagemErroDiscovery(erro, 'Não foi possível iniciar a sessão de Discovery.')
+      );
+    } finally {
+      iniciandoRef.current = false;
+      setIniciando(false);
+    }
+  }
+
+  async function aoEnviarResposta() {
+    if (projetoId === null || !sessao || enviandoRef.current) {
+      return;
+    }
+
+    const erroValidacao = validarTextoDiscovery(respostaAtual, 'sua resposta');
+    if (erroValidacao) {
+      setErroEnvio(erroValidacao);
+      return;
+    }
+
+    enviandoRef.current = true;
+    setEnviando(true);
+    setErroEnvio(null);
+
+    try {
+      const atualizada = await registrarTurnoDiscovery(projetoId, sessao.id, {
+        respostaUsuario: respostaAtual.trim(),
+        jsonExternoValidado: null,
+      });
+      setSessao(atualizada);
+      setRespostaAtual('');
+    } catch (erro) {
+      if (erro instanceof ErroApi && erro.status === 401) {
+        sair();
+        return;
+      }
+      setErroEnvio(
+        obterMensagemErroDiscovery(erro, 'Não foi possível enviar sua resposta neste turno.')
+      );
+    } finally {
+      enviandoRef.current = false;
+      setEnviando(false);
+    }
+  }
+
+  async function aoImportarJsonZeroApi(jsonBruto: string): Promise<void> {
+    if (projetoId === null || !sessao) {
+      return;
+    }
+
+    const atualizada = await registrarTurnoDiscovery(projetoId, sessao.id, {
+      respostaUsuario: null,
+      jsonExternoValidado: jsonBruto,
+    });
+    setSessao(atualizada);
+    setErroEnvio(null);
+  }
+
+  const fecharModalCancelamento = useCallback(() => {
+    setModalCancelamentoAberto(false);
+  }, []);
+
+  async function aoConfirmarCancelamento() {
+    if (projetoId === null || !sessao || cancelandoRef.current) {
+      return;
+    }
+
+    cancelandoRef.current = true;
+    setCancelando(true);
+    setErroEnvio(null);
+
+    try {
+      await cancelarSessaoDiscovery(projetoId, sessao.id);
+      setModalCancelamentoAberto(false);
+      setSessao(null);
+      setRespostaAtual('');
+      setAvisoEncerramento(null);
+      setModoSelecionado(resumoIa.conectado ? 'BYOK_API' : 'ZERO_API_MANUAL');
+    } catch (erro) {
+      if (erro instanceof ErroApi && erro.status === 401) {
+        sair();
+        return;
+      }
+      setModalCancelamentoAberto(false);
+      setErroEnvio(
+        obterMensagemErroDiscovery(erro, 'Não foi possível cancelar a sessão atual.')
+      );
+    } finally {
+      cancelandoRef.current = false;
+      setCancelando(false);
+    }
+  }
+
+  function aoEncerrarEGerarPrd() {
+    setAvisoEncerramento(
+      'A geração estruturada do Escopo / PRD a partir desta sessão será conectada na próxima etapa (PB-05). Seu histórico de Discovery está salvo com segurança.'
+    );
+  }
+
+  const carregandoEfetivo = projetoId !== null && carregando;
+  const erroCargaEfetivo =
+    projetoId === null ? 'Identificador de projeto inválido.' : erroCarga;
+  const modoAtivo: ModoExecucaoIa = sessao?.modoExecucao ?? modoSelecionado;
+  const ehModoZeroApi = modoAtivo === 'ZERO_API_MANUAL';
+  const badgeRelease = projeto ? formatarBadgeRelease(projeto.releaseAtiva) : null;
+  const contextoPromptZeroApi = sessao
+    ? `Turno ${sessao.totalTurnos} • ${sessao.mensagens.length} mensagens registradas`
+    : null;
+
+  return (
+    <div className="layout-workspace">
+      <SidebarProjeto
+        projetoId={projetoId ?? 0}
+        nomeProjeto={projeto?.nome ?? 'Projeto'}
+        badgeRelease={badgeRelease}
+        secaoAtiva="discovery"
+        statusIa={statusIaSidebar}
+        usuario={usuario}
+        onSair={sair}
+      />
+
+      <div className="workspace-conteudo">
+        <main className="discovery-main">
+          <header className="discovery-cabecalho">
+            <div className="discovery-cabecalho-textos">
+              <h1 className="discovery-titulo">
+                {ehModoZeroApi ? 'Discovery • Modo Zero-API' : 'Discovery Adaptativo'}
+              </h1>
+              <p className="discovery-subtitulo">
+                {ehModoZeroApi ? (
+                  'Use sua assinatura web (Google AI Pro, ChatGPT Plus ou Claude) sem pagar por API.'
+                ) : sessao ? (
+                  <>
+                    <span className="codigo-mono">Turno {sessao.totalTurnos}</span>
+                    {' • Sem limite fixo de perguntas'}
+                  </>
+                ) : (
+                  'Entrevista guiada para eliminar ambiguidades antes de gerar o PRD.'
+                )}
+              </p>
+            </div>
+
+            {!carregandoEfetivo && !erroCargaEfetivo ? (
+              <div
+                className="discovery-seletor-wrapper"
+                title={
+                  sessao
+                    ? 'Para trocar de modo de execução, cancele a sessão atual e inicie uma nova.'
+                    : undefined
+                }
+              >
+                <SeletorModoIa
+                  modo={modoAtivo}
+                  onChange={setModoSelecionado}
+                  byokDisponivel={resumoIa.conectado}
+                  descricaoByok={resumoIa.descricaoSeletor}
+                  desabilitado={Boolean(sessao) || iniciando}
+                />
+              </div>
+            ) : null}
+          </header>
+
+          {carregandoEfetivo ? (
+            <section className="discovery-estado-painel" aria-live="polite">
+              <p className="discovery-estado-descricao">
+                Carregando entrevista de Discovery do projeto...
+              </p>
+            </section>
+          ) : erroCargaEfetivo ? (
+            <section className="discovery-estado-painel" role="alert">
+              <h2 className="discovery-estado-titulo">Não foi possível abrir o Discovery</h2>
+              <p className="discovery-estado-descricao">{erroCargaEfetivo}</p>
+              <Link to="/projetos" className="discovery-btn-primario">
+                Voltar para Meus Projetos
+              </Link>
+            </section>
+          ) : !sessao ? (
+            <section className="discovery-inicio-card" aria-label="Iniciar nova sessão de Discovery">
+              <div className="discovery-inicio-cabecalho">
+                <h2 className="discovery-inicio-titulo">Iniciar Discovery</h2>
+                <p className="discovery-inicio-descricao">
+                  Descreva em poucas frases a ideia do produto, o problema ou o objetivo principal
+                  deste projeto. A entrevista continuará sem limite fixo até o escopo ficar claro.
+                </p>
+              </div>
+
+              {modoSelecionado === 'BYOK_API' && !resumoIa.conectado ? (
+                <div className="discovery-alerta discovery-alerta-info" role="status">
+                  <span>
+                    Nenhuma chave BYOK ativa encontrada. Configure um provedor ou alterne para o{' '}
+                    <strong>Modo Zero-API</strong>.
+                  </span>
+                  <Link to="/configuracoes-ia" className="discovery-link-inline">
+                    Configurar IA (BYOK)
+                  </Link>
+                </div>
+              ) : null}
+
+              <div className="discovery-campo">
+                <label htmlFor={idContextoInicial} className="discovery-label">
+                  Contexto inicial do produto
+                </label>
+                <textarea
+                  id={idContextoInicial}
+                  rows={5}
+                  maxLength={LIMITE_CARACTERES_MENSAGEM_DISCOVERY}
+                  disabled={iniciando}
+                  value={contextoInicial}
+                  onChange={(evento) => setContextoInicial(evento.target.value)}
+                  placeholder="Ex.: Quero criar um app de agendamento para barbearias focado em confirmação via WhatsApp sem login obrigatório para o cliente."
+                  className="discovery-textarea"
+                />
+              </div>
+
+              {erroInicio ? (
+                <div className="discovery-alerta discovery-alerta-erro" role="alert">
+                  {erroInicio}
+                </div>
+              ) : null}
+
+              <div className="discovery-inicio-rodape">
+                <span className="discovery-contador codigo-mono">
+                  {contextoInicial.length}/{LIMITE_CARACTERES_MENSAGEM_DISCOVERY}
+                </span>
+
+                <button
+                  type="button"
+                  className="discovery-btn-primario"
+                  disabled={iniciando}
+                  onClick={() => void aoIniciarSessao()}
+                >
+                  {iniciando ? 'Iniciando...' : 'Iniciar Discovery'}
+                </button>
+              </div>
+            </section>
+          ) : (
+            <div className="discovery-grid">
+              <div className="discovery-coluna-principal">
+                {ehModoZeroApi && projetoId !== null ? (
+                  <PainelModoZeroApi
+                    projetoId={projetoId}
+                    etapa="DISCOVERY_TURNO"
+                    sessaoDiscoveryId={sessao.id}
+                    contextoAdicional={contextoPromptZeroApi}
+                    onJsonValidado={aoImportarJsonZeroApi}
+                    onSessaoExpirada={sair}
+                  />
+                ) : null}
+
+                <ChatDiscovery
+                  mensagens={sessao.mensagens}
+                  nomeUsuario={usuario?.nome ?? 'Criador'}
+                  resposta={respostaAtual}
+                  enviando={enviando}
+                  cancelando={cancelando}
+                  modoZeroApi={ehModoZeroApi}
+                  erroEnvio={erroEnvio}
+                  onAlterarResposta={setRespostaAtual}
+                  onEnviarResposta={() => void aoEnviarResposta()}
+                  onSolicitarCancelamento={() => setModalCancelamentoAberto(true)}
+                />
+              </div>
+
+              <PainelCompletudeDiscovery
+                mapaCompletude={sessao.mapaCompletude}
+                podeEncerrar={sessao.status === 'EM_ANDAMENTO' && sessao.totalTurnos >= 1}
+                avisoEncerramento={avisoEncerramento}
+                onEncerrarEGerarPrd={aoEncerrarEGerarPrd}
+              />
+            </div>
+          )}
+        </main>
+      </div>
+
+      {modalCancelamentoAberto ? (
+        <ModalConfirmacaoCancelamento
+          cancelando={cancelando}
+          onCancelar={fecharModalCancelamento}
+          onConfirmar={() => void aoConfirmarCancelamento()}
+        />
+      ) : null}
+    </div>
+  );
+}
