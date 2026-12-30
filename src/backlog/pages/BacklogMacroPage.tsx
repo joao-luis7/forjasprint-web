@@ -124,6 +124,7 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
   const [arquivando, setArquivando] = useState(false);
 
   const [erroGeracao, setErroGeracao] = useState<string | null>(null);
+  const [erroConsultaPrd, setErroConsultaPrd] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [feedbackSucesso, setFeedbackSucesso] = useState<string | null>(null);
   const [avisoMontarSprint, setAvisoMontarSprint] = useState(false);
@@ -160,10 +161,21 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
     async (idProjeto: number): Promise<ResumoPrdAprovadoBacklog | null> => {
       try {
         const prd = await buscarPrdAprovadoResumo(idProjeto);
+        if (montadoRef.current) {
+          setErroConsultaPrd(null);
+        }
         return adaptarPrdAprovado(prd);
       } catch (erro) {
         if (erro instanceof ErroApi && erro.status === 401) {
           throw erro;
+        }
+        if (montadoRef.current) {
+          setErroConsultaPrd(
+            obterMensagemErroBacklog(
+              erro,
+              'Não foi possível verificar se há Escopo/PRD aprovado neste momento.'
+            )
+          );
         }
         return null;
       }
@@ -380,12 +392,35 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
     setErroAcao(null);
     setFeedbackSucesso(null);
 
+    let atualizada: HistoriaResponse;
     try {
-      const atualizada = await atualizarHistoria(projetoId, historiaId, payload);
+      atualizada = await atualizarHistoria(projetoId, historiaId, payload);
+    } catch (erro) {
+      mutacaoEmCursoRef.current = false;
       if (!montadoRef.current) {
         return;
       }
-      setHistoriaEmEdicaoId(null);
+      if (erro instanceof ErroApi && erro.status === 401) {
+        sair();
+        return;
+      }
+      setErroAcao(
+        obterMensagemErroBacklog(erro, 'Não foi possível salvar as alterações da história.')
+      );
+      setSalvandoHistoria(false);
+      return;
+    }
+
+    if (!montadoRef.current) {
+      mutacaoEmCursoRef.current = false;
+      return;
+    }
+
+    setHistoriaEmEdicaoId(null);
+    setAvisoMontarSprint(false);
+    setSelecionadasIds((anterior) => anterior.filter((id) => id !== historiaId));
+
+    try {
       await recarregarBacklogDoServidor(
         `História ${atualizada.codigo} atualizada (status: Em revisão).`
       );
@@ -398,7 +433,7 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
         return;
       }
       setErroAcao(
-        obterMensagemErroBacklog(erro, 'Não foi possível salvar as alterações da história.')
+        `Alterações da história ${atualizada.codigo} salvas, mas não foi possível atualizar a lista automaticamente. Recarregue a página.`
       );
     } finally {
       mutacaoEmCursoRef.current = false;
@@ -473,10 +508,36 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
 
     try {
       await arquivarHistoria(projetoId, idAlvo);
+    } catch (erro) {
+      mutacaoEmCursoRef.current = false;
       if (!montadoRef.current) {
         return;
       }
-      setHistoriaParaArquivar(null);
+      if (erro instanceof ErroApi && erro.status === 401) {
+        sair();
+        return;
+      }
+      setErroAcao(obterMensagemErroBacklog(erro, 'Não foi possível arquivar a história.'));
+      setArquivando(false);
+      return;
+    }
+
+    if (!montadoRef.current) {
+      mutacaoEmCursoRef.current = false;
+      return;
+    }
+
+    setHistoriaParaArquivar(null);
+    setAvisoMontarSprint(false);
+    setSelecionadasIds((anterior) => anterior.filter((id) => id !== idAlvo));
+    if (historiaExpandidaId === idAlvo) {
+      setHistoriaExpandidaId(null);
+    }
+    if (historiaEmEdicaoId === idAlvo) {
+      setHistoriaEmEdicaoId(null);
+    }
+
+    try {
       await recarregarBacklogDoServidor(`História ${codigoAlvo} arquivada com sucesso.`);
     } catch (erro) {
       if (!montadoRef.current) {
@@ -486,7 +547,9 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
         sair();
         return;
       }
-      setErroAcao(obterMensagemErroBacklog(erro, 'Não foi possível arquivar a história.'));
+      setErroAcao(
+        `História ${codigoAlvo} arquivada, mas não foi possível atualizar a lista automaticamente. Recarregue a página.`
+      );
     } finally {
       mutacaoEmCursoRef.current = false;
       if (montadoRef.current) {
@@ -524,12 +587,19 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
   async function aoHistoriaCriada(nova: HistoriaResponse) {
     setModalNovaHistoriaAberto(false);
     setEpicoInicialModalId(null);
+    setHistoriaEmEdicaoId(null);
     try {
       await recarregarBacklogDoServidor(
         `História ${nova.codigo} adicionada em revisão no Backlog Macro.`
       );
+      if (!montadoRef.current) {
+        return;
+      }
       setHistoriaExpandidaId(nova.id);
     } catch (erro) {
+      if (!montadoRef.current) {
+        return;
+      }
       if (erro instanceof ErroApi && erro.status === 401) {
         sair();
         return;
@@ -637,7 +707,7 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
                 </div>
               ) : null}
 
-              {avisoMontarSprint ? (
+              {avisoMontarSprint && totalAprovadas > 0 ? (
                 <div className="backlog-alerta-info" role="status">
                   <span>
                     <strong className="codigo-mono">{totalAprovadas}</strong>{' '}
@@ -664,6 +734,12 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
               {erroAcao && historiaEmEdicaoId === null && historiaParaArquivar === null ? (
                 <div className="backlog-alerta-erro" role="alert">
                   {erroAcao}
+                </div>
+              ) : null}
+
+              {erroConsultaPrd && !possuiBacklog ? (
+                <div className="backlog-alerta-erro" role="alert">
+                  {erroConsultaPrd}
                 </div>
               ) : null}
 
@@ -789,6 +865,7 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
                                 expandida={historiaExpandidaId === historia.id}
                                 emEdicao={historiaEmEdicaoId === historia.id}
                                 podeEditar={!projetoArquivado}
+                                gerando={gerando}
                                 salvando={salvandoHistoria}
                                 aprovando={aprovando}
                                 erroEdicao={
@@ -868,6 +945,9 @@ function BacklogMacroConteudo({ projetoId }: BacklogMacroConteudoProps) {
           onCancelar={() => setConfirmarRegeracaoAberto(false)}
           onConfirmar={async () => {
             setConfirmarRegeracaoAberto(false);
+            setFeedbackSucesso(null);
+            setErroAcao(null);
+            setHistoriaEmEdicaoId(null);
             setPainelRegeracaoAberto(true);
           }}
         />

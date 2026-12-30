@@ -70,7 +70,9 @@ export default function ModalNovaHistoria({
   const dialogRef = useRef<HTMLElement>(null);
   const inputTituloRef = useRef<HTMLInputElement>(null);
   const ocupadoRef = useRef(false);
+  const montadoRef = useRef(true);
   const timerCopiaRef = useRef<number | null>(null);
+  const onFecharRef = useRef(onFechar);
 
   const ocupado = estruturando || salvando;
 
@@ -79,7 +81,13 @@ export default function ModalNovaHistoria({
   }, [ocupado]);
 
   useEffect(() => {
+    onFecharRef.current = onFechar;
+  }, [onFechar]);
+
+  useEffect(() => {
+    montadoRef.current = true;
     return () => {
+      montadoRef.current = false;
       if (timerCopiaRef.current !== null) {
         window.clearTimeout(timerCopiaRef.current);
       }
@@ -92,7 +100,7 @@ export default function ModalNovaHistoria({
 
     function aoPressionarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape' && !ocupadoRef.current) {
-        onFechar();
+        onFecharRef.current();
         return;
       }
 
@@ -126,7 +134,7 @@ export default function ModalNovaHistoria({
       document.removeEventListener('keydown', aoPressionarTecla);
       focoAnterior?.focus();
     };
-  }, [onFechar]);
+  }, []);
 
   const epicoSelecionado = useMemo(
     () => epicos.find((item) => item.id === epicoId) ?? null,
@@ -184,6 +192,9 @@ export default function ModalNovaHistoria({
         titulo: tituloLimpo,
         contextoCurto: contextoCurto.trim() || null,
       });
+      if (!montadoRef.current) {
+        return;
+      }
 
       setTitulo(rascunho.titulo);
       setDescricaoInvest(rascunho.descricaoInvest);
@@ -193,6 +204,9 @@ export default function ModalNovaHistoria({
       );
       setSucessoIa('Rascunho INVEST + BDD preenchido. Revise os campos abaixo antes de salvar.');
     } catch (erro) {
+      if (!montadoRef.current) {
+        return;
+      }
       if (erro instanceof ErroApi && erro.status === 401) {
         onSessaoExpirada();
         return;
@@ -205,7 +219,9 @@ export default function ModalNovaHistoria({
       );
     } finally {
       ocupadoRef.current = false;
-      setEstruturando(false);
+      if (montadoRef.current) {
+        setEstruturando(false);
+      }
     }
   }
 
@@ -228,6 +244,9 @@ export default function ModalNovaHistoria({
   }
 
   function aoAplicarJsonZeroApi() {
+    if (ocupadoRef.current) {
+      return;
+    }
     const resultado = validarEParsearRascunhoHistoriaZeroApi(jsonZeroApi);
     if (!resultado.valido) {
       setErrosZeroApi(resultado.erros);
@@ -280,8 +299,14 @@ export default function ModalNovaHistoria({
           entao: item.entao.trim(),
         })),
       });
+      if (!montadoRef.current) {
+        return;
+      }
       onCriada(criada);
     } catch (erro) {
+      if (!montadoRef.current) {
+        return;
+      }
       if (erro instanceof ErroApi && erro.status === 401) {
         onSessaoExpirada();
         return;
@@ -289,7 +314,9 @@ export default function ModalNovaHistoria({
       setErroGeral(obterMensagemErroBacklog(erro, 'Não foi possível salvar a nova história.'));
     } finally {
       ocupadoRef.current = false;
-      setSalvando(false);
+      if (montadoRef.current) {
+        setSalvando(false);
+      }
     }
   }
 
@@ -448,6 +475,7 @@ export default function ModalNovaHistoria({
                   <button
                     type="button"
                     className="backlog-btn-secundario"
+                    disabled={ocupado}
                     onClick={() => void aoCopiarPromptZeroApi()}
                   >
                     {promptCopiado ? 'Prompt copiado ✓' : 'Copiar Prompt da História'}
@@ -457,6 +485,7 @@ export default function ModalNovaHistoria({
                 <textarea
                   rows={5}
                   spellCheck={false}
+                  disabled={ocupado}
                   value={jsonZeroApi}
                   onChange={(evento) => setJsonZeroApi(evento.target.value)}
                   placeholder='Cole aqui o JSON retornado pela sua IA web ({ "titulo", "descricaoInvest", "prioridade", "criteriosBdd" })...'
@@ -477,6 +506,7 @@ export default function ModalNovaHistoria({
                   <button
                     type="button"
                     className="backlog-btn-menta-contorno"
+                    disabled={ocupado}
                     onClick={aoAplicarJsonZeroApi}
                   >
                     Aplicar JSON ao Rascunho
@@ -539,6 +569,7 @@ export default function ModalNovaHistoria({
                           </span>
                           <input
                             type="text"
+                            aria-label={`Nome do cenário ${num}`}
                             placeholder="Nome do cenário (ex.: Confirmação no prazo)"
                             maxLength={LIMITES_BACKLOG.cenarioBdd}
                             disabled={ocupado}

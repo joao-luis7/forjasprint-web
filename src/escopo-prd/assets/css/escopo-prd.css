@@ -156,6 +156,7 @@
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
+  text-decoration: none;
   cursor: pointer;
   transition: background-color var(--transicao-estado), border-color var(--transicao-estado);
 }

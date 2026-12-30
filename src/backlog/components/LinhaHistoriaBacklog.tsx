@@ -20,6 +20,7 @@ interface LinhaHistoriaBacklogProps {
   expandida: boolean;
   emEdicao: boolean;
   podeEditar: boolean;
+  gerando?: boolean;
   salvando: boolean;
   aprovando: boolean;
   erroEdicao: string | null;
@@ -42,6 +43,7 @@ export default function LinhaHistoriaBacklog({
   expandida,
   emEdicao,
   podeEditar,
+  gerando = false,
   salvando,
   aprovando,
   erroEdicao,
@@ -128,12 +130,21 @@ export default function LinhaHistoriaBacklog({
   return (
     <li className={`backlog-linha-item${expandida ? ' backlog-linha-item-expandida' : ''}`}>
       <div className="backlog-linha-cabecalho">
-        <label className="backlog-checkbox-wrapper" title={`Selecionar ${historia.codigo}`}>
+        <label
+          className="backlog-checkbox-wrapper"
+          title={
+            !podeEditar
+              ? 'Projeto arquivado em modo somente leitura'
+              : historia.aprovada
+                ? `História ${historia.codigo} já está aprovada`
+                : `Selecionar ${historia.codigo} para aprovação`
+          }
+        >
           <input
             type="checkbox"
             className="backlog-checkbox-input"
             checked={selecionada}
-            disabled={!podeEditar && !historia.aprovada}
+            disabled={!podeEditar || historia.aprovada || gerando}
             aria-label={`Selecionar história ${historia.codigo}: ${historia.titulo}`}
             onChange={() => onAlternarSelecao(historia.id)}
           />
@@ -310,6 +321,7 @@ export default function LinhaHistoriaBacklog({
 
                         <input
                           type="text"
+                          aria-label={`Nome do cenário ${num}`}
                           placeholder="Nome do cenário (ex.: Caminho feliz)"
                           maxLength={LIMITES_BACKLOG.cenarioBdd}
                           disabled={salvando}
@@ -443,7 +455,7 @@ export default function LinhaHistoriaBacklog({
                     <button
                       type="button"
                       className="backlog-btn-secundario"
-                      disabled={salvando || aprovando}
+                      disabled={salvando || aprovando || gerando}
                       onClick={abrirEdicao}
                     >
                       Editar
@@ -453,7 +465,7 @@ export default function LinhaHistoriaBacklog({
                       <button
                         type="button"
                         className="backlog-btn-menta-contorno"
-                        disabled={salvando || aprovando}
+                        disabled={salvando || aprovando || gerando}
                         onClick={() => void onAprovarIndividual(historia.id)}
                       >
                         {aprovando ? 'Aprovando...' : 'Aprovar História'}
@@ -464,7 +476,7 @@ export default function LinhaHistoriaBacklog({
                   <button
                     type="button"
                     className="backlog-btn-perigo-texto"
-                    disabled={salvando || aprovando}
+                    disabled={salvando || aprovando || gerando}
                     onClick={() => onSolicitarArquivamento(historia)}
                   >
                     Arquivar

@@ -31,10 +31,15 @@ export default function ModalConfirmacaoBacklog({
   const dialogRef = useRef<HTMLElement>(null);
   const btnCancelarRef = useRef<HTMLButtonElement>(null);
   const processandoRef = useRef(processando);
+  const onCancelarRef = useRef(onCancelar);
 
   useEffect(() => {
     processandoRef.current = processando;
   }, [processando]);
+
+  useEffect(() => {
+    onCancelarRef.current = onCancelar;
+  }, [onCancelar]);
 
   useEffect(() => {
     const focoAnterior = document.activeElement as HTMLElement | null;
@@ -42,7 +47,7 @@ export default function ModalConfirmacaoBacklog({
 
     function aoPressionarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape' && !processandoRef.current) {
-        onCancelar();
+        onCancelarRef.current();
         return;
       }
 
@@ -76,7 +81,7 @@ export default function ModalConfirmacaoBacklog({
       document.removeEventListener('keydown', aoPressionarTecla);
       focoAnterior?.focus();
     };
-  }, [onCancelar]);
+  }, []);
 
   return (
     <div
