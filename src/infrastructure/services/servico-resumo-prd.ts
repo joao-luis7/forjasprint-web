@@ -34,6 +34,51 @@ export async function buscarPrdAprovadoAtual(projetoId: number): Promise<boolean
   return Boolean(resumo?.aprovado);
 }
 
+export interface ResumoPrdAprovadoNavegacao {
+  id: number;
+  versao: number;
+  aprovado: boolean;
+  problema: string;
+  necessidade: string;
+  visao: string;
+  conteudoEstruturado?: {
+    requisitosFuncionais?: Array<{ codigo: string; descricao: string; faixa: string }>;
+    regrasNegocio?: Array<{ codigo: string; descricao: string }>;
+    foraDoEscopoMvp?: string[];
+  };
+}
+
+interface ResumoContagemBacklogResponse {
+  totalHistorias: number;
+}
+
+/**
+ * Busca o Escopo/PRD aprovado mais recente do projeto (mesmo que exista rascunho posterior nao aprovado).
+ */
+export async function buscarPrdAprovadoResumo(
+  projetoId: number
+): Promise<ResumoPrdAprovadoNavegacao | null> {
+  const historico = await requisitarApi<ResumoPrdAprovadoNavegacao[]>(
+    `/projetos/${projetoId}/prd`,
+    { metodo: 'GET' }
+  );
+  if (!Array.isArray(historico)) {
+    return null;
+  }
+  return historico.find((item) => item.aprovado) ?? null;
+}
+
+/**
+ * Consulta leve da quantidade total de historias ativas no Backlog Macro para exibicao na Sidebar Nivel 2.
+ */
+export async function buscarTotalHistoriasBacklog(projetoId: number): Promise<number> {
+  const resumo = await requisitarApi<ResumoContagemBacklogResponse | null>(
+    `/projetos/${projetoId}/backlog`,
+    { metodo: 'GET' }
+  );
+  return typeof resumo?.totalHistorias === 'number' ? resumo.totalHistorias : 0;
+}
+
 /**
  * Dispara geracao validada do Escopo/PRD a partir de uma sessao de Discovery.
  */

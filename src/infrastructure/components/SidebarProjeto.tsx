@@ -16,8 +16,9 @@ export interface SidebarProjetoProps {
   projetoId: number | null;
   nomeProjeto: string;
   badgeRelease: string | null;
-  secaoAtiva: 'discovery' | 'escopo-prd';
+  secaoAtiva: 'discovery' | 'escopo-prd' | 'backlog';
   prdAprovado?: boolean;
+  totalHistoriasBacklog?: number | null;
   statusIa: StatusIaSidebarProjeto;
   usuario: UsuarioResumoSidebarProjeto | null;
   onSair: () => void;
@@ -45,6 +46,7 @@ export default function SidebarProjeto({
   badgeRelease,
   secaoAtiva,
   prdAprovado = false,
+  totalHistoriasBacklog = null,
   statusIa,
   usuario,
   onSair,
@@ -120,15 +122,31 @@ export default function SidebarProjeto({
             </span>
           )}
 
-          <button
-            type="button"
-            disabled
-            className="sidebar-item sidebar-item-desabilitado"
-            title="Disponível na Sprint 3 (PB-06)"
-          >
-            <span>Backlog Macro</span>
-            <span className="sidebar-etiqueta-breve">Em breve</span>
-          </button>
+          {projetoId !== null ? (
+            <NavLink
+              to={`/projetos/${projetoId}/backlog`}
+              className={`sidebar-item${secaoAtiva === 'backlog' ? ' sidebar-item-ativo' : ''}`}
+              aria-current={secaoAtiva === 'backlog' ? 'page' : undefined}
+            >
+              <span
+                className={`sidebar-projeto-ponto${
+                  secaoAtiva === 'backlog' ? ' sidebar-projeto-ponto-ativo' : ''
+                }`}
+                aria-hidden="true"
+              />
+              <span>Backlog Macro</span>
+              {typeof totalHistoriasBacklog === 'number' && totalHistoriasBacklog > 0 ? (
+                <span className="sidebar-contador-badge codigo-mono">
+                  {totalHistoriasBacklog}
+                </span>
+              ) : null}
+            </NavLink>
+          ) : (
+            <span className="sidebar-item sidebar-item-desabilitado" aria-disabled="true">
+              <span className="sidebar-projeto-ponto" aria-hidden="true" />
+              <span>Backlog Macro</span>
+            </span>
+          )}
         </div>
 
         <div className="sidebar-projeto-grupo">

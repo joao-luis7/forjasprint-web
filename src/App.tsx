@@ -4,6 +4,7 @@ import SessaoProvider from './autenticacao/components/SessaoProvider.tsx';
 import CadastroPage from './autenticacao/pages/CadastroPage.tsx';
 import LoginPage from './autenticacao/pages/LoginPage.tsx';
 import ConfiguracoesIaPage from './configuracao-ia/pages/ConfiguracoesIaPage.tsx';
+import BacklogMacroPage from './backlog/pages/BacklogMacroPage.tsx';
 import DiscoveryPage from './discovery/pages/DiscoveryPage.tsx';
 import EscopoPrdPage from './escopo-prd/pages/EscopoPrdPage.tsx';
 import ProjetosPage from './projetos/pages/ProjetosPage.tsx';
@@ -40,6 +41,14 @@ export default function App() {
             element={
               <RotaPrivada>
                 <EscopoPrdPage />
+              </RotaPrivada>
+            }
+          />
+          <Route
+            path="/projetos/:projetoId/backlog"
+            element={
+              <RotaPrivada>
+                <BacklogMacroPage />
               </RotaPrivada>
             }
           />

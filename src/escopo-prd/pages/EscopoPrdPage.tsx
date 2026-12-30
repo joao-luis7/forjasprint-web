@@ -12,7 +12,10 @@ import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
 import SidebarProjeto, {
   type StatusIaSidebarProjeto,
 } from '../../infrastructure/components/SidebarProjeto.tsx';
-import { extrairProjetoIdValido } from '../../infrastructure/services/servico-resumo-prd.ts';
+import {
+  buscarTotalHistoriasBacklog,
+  extrairProjetoIdValido,
+} from '../../infrastructure/services/servico-resumo-prd.ts';
 import { buscarProjetoPorId } from '../../projetos/services/servico-projeto.ts';
 import { formatarBadgeRelease } from '../../projetos/services/validacao-projeto.ts';
 import type { ProjetoResponse } from '../../projetos/types/projeto.ts';
@@ -86,6 +89,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
   const [prdSelecionadoId, setPrdSelecionadoId] = useState<number | null>(null);
   const [sessaoAtiva, setSessaoAtiva] = useState<SessaoDiscoveryResponse | null>(null);
   const [resumoIa, setResumoIa] = useState<ResumoIaLocal>(RESUMO_IA_INICIAL);
+  const [totalHistoriasBacklog, setTotalHistoriasBacklog] = useState<number | null>(null);
 
   const [carregando, setCarregando] = useState(projetoId !== null);
   const [erroCarga, setErroCarga] = useState<string | null>(
@@ -122,6 +126,17 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
     }
   }, []);
 
+  const buscarTotalBacklogSeguro = useCallback(async (idProjeto: number): Promise<number | null> => {
+    try {
+      return await buscarTotalHistoriasBacklog(idProjeto);
+    } catch (erro) {
+      if (erro instanceof ErroApi && erro.status === 401) {
+        throw erro;
+      }
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     if (projetoId === null) {
       return;
@@ -132,12 +147,14 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
 
     async function carregarTela() {
       try {
-        const [dadosProjeto, listaPrd, sessaoDiscovery, resumoByok] = await Promise.all([
-          buscarProjetoPorId(idValido),
-          listarHistoricoPrd(idValido),
-          buscarSessaoDiscoveryAtiva(idValido),
-          buscarResumoIaSeguro(),
-        ]);
+        const [dadosProjeto, listaPrd, sessaoDiscovery, resumoByok, totalBacklog] =
+          await Promise.all([
+            buscarProjetoPorId(idValido),
+            listarHistoricoPrd(idValido),
+            buscarSessaoDiscoveryAtiva(idValido),
+            buscarResumoIaSeguro(),
+            buscarTotalBacklogSeguro(idValido),
+          ]);
 
         if (!ativo) {
           return;
@@ -148,6 +165,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
         setHistoricoPrd(prdsOrdenados);
         setPrdSelecionadoId(prdsOrdenados[0]?.id ?? null);
         setSessaoAtiva(sessaoDiscovery);
+        setTotalHistoriasBacklog(totalBacklog);
         if (resumoByok) {
           setResumoIa(resumoByok);
         }
@@ -176,7 +194,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
     return () => {
       ativo = false;
     };
-  }, [projetoId, buscarResumoIaSeguro, sair]);
+  }, [projetoId, buscarResumoIaSeguro, buscarTotalBacklogSeguro, sair]);
 
   const prdMaisRecente = historicoPrd[0] ?? null;
   const prdSelecionado = useMemo(() => {
@@ -389,6 +407,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
         badgeRelease={badgeRelease}
         secaoAtiva="escopo-prd"
         prdAprovado={prdAprovadoSidebar}
+        totalHistoriasBacklog={totalHistoriasBacklog}
         statusIa={statusIaSidebar}
         usuario={usuario}
         onSair={sair}
@@ -447,6 +466,15 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
 
             {prdSelecionado && !carregando && !erroCarga ? (
               <div className="prd-cabecalho-acoes">
+                {prdSelecionado.aprovado && projetoId !== null ? (
+                  <Link
+                    to={`/projetos/${projetoId}/backlog`}
+                    className="prd-btn-secundario"
+                  >
+                    Ir para Backlog Macro
+                  </Link>
+                ) : null}
+
                 <button
                   type="button"
                   className="prd-btn-primario"

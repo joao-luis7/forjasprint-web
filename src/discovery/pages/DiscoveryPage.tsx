@@ -8,6 +8,7 @@ import {
 } from '../../configuracao-ia/types/configuracao-ia.ts';
 import {
   buscarPrdAprovadoAtual,
+  buscarTotalHistoriasBacklog,
   extrairProjetoIdValido,
   obterMensagemErroGeracaoPrd,
   solicitarGeracaoPrd,
@@ -106,6 +107,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
   const [modalCancelamentoAberto, setModalCancelamentoAberto] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [prdAprovado, setPrdAprovado] = useState(false);
+  const [totalHistoriasBacklog, setTotalHistoriasBacklog] = useState<number | null>(null);
   const [gerandoPrd, setGerandoPrd] = useState(false);
   const [erroGeracaoPrd, setErroGeracaoPrd] = useState<string | null>(null);
 
@@ -142,6 +144,17 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     }
   }, []);
 
+  const buscarTotalBacklogSeguro = useCallback(async (idProjeto: number): Promise<number | null> => {
+    try {
+      return await buscarTotalHistoriasBacklog(idProjeto);
+    } catch (erro) {
+      if (erro instanceof ErroApi && erro.status === 401) {
+        throw erro;
+      }
+      return null;
+    }
+  }, []);
+
   useEffect(() => {
     if (projetoId === null) {
       return;
@@ -152,12 +165,14 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
 
     async function carregarTela() {
       try {
-        const [dadosProjeto, sessaoAtiva, resumoByok, estaPrdAprovado] = await Promise.all([
-          buscarProjetoPorId(idValido),
-          buscarSessaoDiscoveryAtiva(idValido),
-          buscarResumoIaSeguro(),
-          buscarPrdAprovadoSeguro(idValido),
-        ]);
+        const [dadosProjeto, sessaoAtiva, resumoByok, estaPrdAprovado, totalBacklog] =
+          await Promise.all([
+            buscarProjetoPorId(idValido),
+            buscarSessaoDiscoveryAtiva(idValido),
+            buscarResumoIaSeguro(),
+            buscarPrdAprovadoSeguro(idValido),
+            buscarTotalBacklogSeguro(idValido),
+          ]);
 
         if (!ativo) {
           return;
@@ -166,6 +181,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
         setProjeto(dadosProjeto);
         setSessao(sessaoAtiva);
         setPrdAprovado(estaPrdAprovado);
+        setTotalHistoriasBacklog(totalBacklog);
 
         if (resumoByok) {
           setResumoIa(resumoByok);
@@ -204,7 +220,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     return () => {
       ativo = false;
     };
-  }, [projetoId, buscarResumoIaSeguro, buscarPrdAprovadoSeguro, sair]);
+  }, [projetoId, buscarResumoIaSeguro, buscarPrdAprovadoSeguro, buscarTotalBacklogSeguro, sair]);
 
   const statusIaSidebar = useMemo<StatusIaSidebarProjeto>(() => {
     const modoExibido = sessao?.modoExecucao ?? modoSelecionado;
@@ -467,6 +483,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
         badgeRelease={badgeRelease}
         secaoAtiva="discovery"
         prdAprovado={prdAprovado}
+        totalHistoriasBacklog={totalHistoriasBacklog}
         statusIa={statusIaSidebar}
         usuario={usuario}
         onSair={sair}
