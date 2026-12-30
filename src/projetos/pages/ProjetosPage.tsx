@@ -2,10 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSessao } from '../../autenticacao/services/contexto-sessao.ts';
 import { listarConfiguracoesIa } from '../../configuracao-ia/services/servico-configuracao-ia.ts';
-import {
-  MAPA_PROVEDORES_IA,
-  type ConfiguracaoIaResponse,
-} from '../../configuracao-ia/types/configuracao-ia.ts';
+import { resumirConfiguracaoIa } from '../../infrastructure/services/resumo-ia.ts';
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
 import SidebarWorkspace from '../../infrastructure/components/SidebarWorkspace.tsx';
 import CartaoProjeto from '../components/CartaoProjeto.tsx';
@@ -23,19 +20,6 @@ import type {
   StatusProjeto,
 } from '../types/projeto.ts';
 import '../assets/css/projetos.css';
-
-function resumirStatusByok(lista: ConfiguracaoIaResponse[]): StatusByokResumo {
-  const ativas = lista.filter((item) => item.ativo);
-  if (ativas.length === 0) {
-    return { conectado: false, descricao: 'Nenhum provedor BYOK configurado' };
-  }
-  const padrao = ativas.find((item) => item.padraoWorkspace) ?? ativas[0];
-  const nome = MAPA_PROVEDORES_IA[padrao.provedor]?.nomeExibicao ?? padrao.provedor;
-  return {
-    conectado: true,
-    descricao: `Provedor ativo: ${nome} (${padrao.modeloPadrao})`,
-  };
-}
 
 /**
  * Pagina principal de Gestao de Projetos (PB-03): carregamento paralelo via Promise.all,
@@ -69,7 +53,8 @@ export default function ProjetosPage() {
   const buscarStatusByokSeguro = useCallback(async (): Promise<StatusByokResumo | null> => {
     try {
       const lista = await listarConfiguracoesIa();
-      return resumirStatusByok(Array.isArray(lista) ? lista : []);
+      const resumo = resumirConfiguracaoIa(Array.isArray(lista) ? lista : []);
+      return { conectado: resumo.conectado, descricao: resumo.descricaoByok };
     } catch (erro) {
       if (erro instanceof ErroApi && erro.status === 401) {
         throw erro;

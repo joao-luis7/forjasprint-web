@@ -1,4 +1,4 @@
-import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import { extrairMensagemErroApi } from '../../infrastructure/api/cliente-http.ts';
 import type {
   BlocoCompletudeDefinicao,
   SessaoDiscoveryResponse,
@@ -123,41 +123,9 @@ export function montarContextoPromptZeroApi(sessao: SessaoDiscoveryResponse): st
  * Traduz erros da API de Discovery ou falha de rede em mensagens claras e acionaveis.
  */
 export function obterMensagemErroDiscovery(erro: unknown, mensagemPadrao: string): string {
-  if (erro instanceof ErroApi) {
-    const ehFallbackGenericoCliente = erro.message === 'Nao foi possivel concluir a operacao.';
-
-    if (erro.campos.length > 0) {
-      const mensagensCampos = erro.campos
-        .map((item) => item?.mensagem?.trim())
-        .filter((msg): msg is string => Boolean(msg));
-      if (mensagensCampos.length > 0) {
-        return mensagensCampos.join(' ');
-      }
-    }
-
-    if (!ehFallbackGenericoCliente && erro.message) {
-      return erro.message;
-    }
-
-    if (erro.status === 409) {
-      return 'Já existe uma sessão de Discovery em andamento para este projeto.';
-    }
-    if (erro.status === 502) {
-      return 'O provedor de IA não respondeu no schema esperado após as retentativas automáticas. Tente novamente ou use o Modo Zero-API.';
-    }
-    if (erro.status === 404) {
-      return 'Projeto ou sessão de Discovery não encontrada.';
-    }
-    return mensagemPadrao;
-  }
-
-  if (erro instanceof TypeError) {
-    return 'Não foi possível conectar ao servidor. Verifique se a API está em execução.';
-  }
-
-  if (erro instanceof Error && erro.message) {
-    return erro.message;
-  }
-
-  return mensagemPadrao;
+  return extrairMensagemErroApi(erro, mensagemPadrao, {
+    404: 'Projeto ou sessão de Discovery não encontrada.',
+    409: 'Já existe uma sessão de Discovery em andamento para este projeto.',
+    502: 'O provedor de IA não respondeu no schema esperado após as retentativas automáticas. Tente novamente ou use o Modo Zero-API.',
+  });
 }

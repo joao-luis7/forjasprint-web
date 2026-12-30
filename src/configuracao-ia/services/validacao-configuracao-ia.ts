@@ -1,4 +1,4 @@
-import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import { extrairMensagemErroApi } from '../../infrastructure/api/cliente-http.ts';
 import type { ErroCampoApi } from '../../infrastructure/types/erro-api.ts';
 import type { ConfiguracaoIaRequest, ProvedorIa } from '../types/configuracao-ia.ts';
 
@@ -114,14 +114,5 @@ export function mapearErrosCamposApiIa(
  * Extrai mensagem amigavel para erros HTTP (incluindo 422 e 502 do teste) ou falha de rede.
  */
 export function obterMensagemErroConfiguracaoIa(erro: unknown, mensagemPadrao: string): string {
-  if (erro instanceof ErroApi) {
-    return erro.message || mensagemPadrao;
-  }
-  if (erro instanceof TypeError) {
-    return 'Não foi possível conectar ao servidor. Verifique se a API está em execução.';
-  }
-  if (erro instanceof Error && erro.message) {
-    return erro.message;
-  }
-  return mensagemPadrao;
+  return extrairMensagemErroApi(erro, mensagemPadrao);
 }

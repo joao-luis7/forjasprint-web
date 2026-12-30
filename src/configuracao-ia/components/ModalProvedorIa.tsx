@@ -1,11 +1,11 @@
 import {
-  useEffect,
   useRef,
   useState,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import { useModalFoco } from '../../infrastructure/services/use-modal-foco.ts';
 import {
   atualizarConfiguracaoIa,
   criarConfiguracaoIa,
@@ -31,9 +31,6 @@ interface ModalProvedorIaProps {
   onSessaoExpirada: () => void;
 }
 
-const SELETOR_FOCAVEIS =
-  'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 /**
  * Modal adaptativo para cadastro e edicao/rotacao de provedor no Cofre BYOK.
  */
@@ -47,8 +44,6 @@ export default function ModalProvedorIa({
   const dialogRef = useRef<HTMLElement>(null);
   const inputModeloRef = useRef<HTMLInputElement>(null);
   const pillRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const salvandoRef = useRef(false);
-  const onFecharRef = useRef(onFechar);
 
   const [provedor, setProvedor] = useState<ProvedorIa>(
     configuracaoEmEdicao?.provedor ?? 'GEMINI'
@@ -71,54 +66,12 @@ export default function ModalProvedorIa({
   const chaveObrigatoria = !ehOllama && (!modoEdicao || provedorAlterado);
   const metadados = MAPA_PROVEDORES_IA[provedor];
 
-  useEffect(() => {
-    salvandoRef.current = salvando;
-  }, [salvando]);
-
-  useEffect(() => {
-    onFecharRef.current = onFechar;
-  }, [onFechar]);
-
-  useEffect(() => {
-    const focoAnterior = document.activeElement as HTMLElement | null;
-    inputModeloRef.current?.focus();
-
-    function aoPressionarTecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape' && !salvandoRef.current) {
-        onFecharRef.current();
-        return;
-      }
-
-      if (evento.key !== 'Tab' || !dialogRef.current) {
-        return;
-      }
-
-      const focaveis = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(SELETOR_FOCAVEIS)
-      ).filter((el) => el.offsetParent !== null);
-
-      if (focaveis.length === 0) {
-        return;
-      }
-
-      const primeiro = focaveis[0];
-      const ultimo = focaveis[focaveis.length - 1];
-
-      if (evento.shiftKey && document.activeElement === primeiro) {
-        evento.preventDefault();
-        ultimo.focus();
-      } else if (!evento.shiftKey && document.activeElement === ultimo) {
-        evento.preventDefault();
-        primeiro.focus();
-      }
-    }
-
-    document.addEventListener('keydown', aoPressionarTecla);
-    return () => {
-      document.removeEventListener('keydown', aoPressionarTecla);
-      focoAnterior?.focus();
-    };
-  }, []);
+  useModalFoco({
+    dialogRef,
+    focoInicialRef: inputModeloRef,
+    bloqueado: salvando,
+    onFechar,
+  });
 
   function selecionarProvedor(novoProvedor: ProvedorIa) {
     if (novoProvedor === provedor) {

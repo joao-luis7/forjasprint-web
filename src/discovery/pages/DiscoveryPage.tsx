@@ -3,9 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useSessao } from '../../autenticacao/services/contexto-sessao.ts';
 import { listarConfiguracoesIa } from '../../configuracao-ia/services/servico-configuracao-ia.ts';
 import {
-  MAPA_PROVEDORES_IA,
-  type ConfiguracaoIaResponse,
-} from '../../configuracao-ia/types/configuracao-ia.ts';
+  RESUMO_IA_NAVEGACAO_INICIAL,
+  resumirConfiguracaoIa,
+  type ResumoIaNavegacao,
+} from '../../infrastructure/services/resumo-ia.ts';
 import {
   buscarPrdAprovadoAtual,
   buscarTotalHistoriasBacklog,
@@ -41,33 +42,6 @@ import {
 import type { SessaoDiscoveryResponse } from '../types/discovery.ts';
 import '../assets/css/discovery.css';
 
-interface ResumoIaLocal {
-  conectado: boolean;
-  rotuloSidebar: string;
-  descricaoSeletor: string;
-}
-
-const RESUMO_IA_INICIAL: ResumoIaLocal = {
-  conectado: false,
-  rotuloSidebar: 'Modo Zero-API',
-  descricaoSeletor:
-    'Nenhuma chave BYOK ativa configurada. Configure em IA (BYOK) ou use o Modo Zero-API.',
-};
-
-function resumirConfiguracaoIa(lista: ConfiguracaoIaResponse[]): ResumoIaLocal {
-  const ativas = lista.filter((item) => item.ativo);
-  if (ativas.length === 0) {
-    return RESUMO_IA_INICIAL;
-  }
-  const padrao = ativas.find((item) => item.padraoWorkspace) ?? ativas[0];
-  const nome = MAPA_PROVEDORES_IA[padrao.provedor]?.nomeExibicao ?? padrao.provedor;
-  return {
-    conectado: true,
-    rotuloSidebar: `${padrao.modeloPadrao} • OK`,
-    descricaoSeletor: `Executar usando ${nome} (${padrao.modeloPadrao})`,
-  };
-}
-
 /**
  * Tela de Discovery Adaptativo do projeto (PB-04).
  * Usa key={projetoId} para isolar completamente o estado ao navegar entre projetos.
@@ -90,7 +64,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
 
   const [projeto, setProjeto] = useState<ProjetoResponse | null>(null);
   const [sessao, setSessao] = useState<SessaoDiscoveryResponse | null>(null);
-  const [resumoIa, setResumoIa] = useState<ResumoIaLocal>(RESUMO_IA_INICIAL);
+  const [resumoIa, setResumoIa] = useState<ResumoIaNavegacao>(RESUMO_IA_NAVEGACAO_INICIAL);
 
   const [modoSelecionado, setModoSelecionado] = useState<ModoExecucaoIa>('ZERO_API_MANUAL');
   const [contextoInicial, setContextoInicial] = useState('');
@@ -121,7 +95,7 @@ function DiscoveryConteudo({ projetoId }: DiscoveryConteudoProps) {
     };
   }, []);
 
-  const buscarResumoIaSeguro = useCallback(async (): Promise<ResumoIaLocal | null> => {
+  const buscarResumoIaSeguro = useCallback(async (): Promise<ResumoIaNavegacao | null> => {
     try {
       const lista = await listarConfiguracoesIa();
       return resumirConfiguracaoIa(Array.isArray(lista) ? lista : []);

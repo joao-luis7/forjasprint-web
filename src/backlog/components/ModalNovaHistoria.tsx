@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
 import { copiarTextoParaAreaTransferencia } from '../../infrastructure/services/orquestracao-ia-service.ts';
+import { useModalFoco } from '../../infrastructure/services/use-modal-foco.ts';
 import { criarHistoria, estruturarHistoriaComIa } from '../services/servico-backlog.ts';
 import {
   LIMITES_BACKLOG,
@@ -29,9 +30,6 @@ interface ModalNovaHistoriaProps {
   onCriada: (historia: HistoriaResponse) => void;
   onSessaoExpirada: () => void;
 }
-
-const SELETOR_FOCAVEIS =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const DURACAO_FEEDBACK_COPIA_MS = 2_500;
 
@@ -72,17 +70,12 @@ export default function ModalNovaHistoria({
   const ocupadoRef = useRef(false);
   const montadoRef = useRef(true);
   const timerCopiaRef = useRef<number | null>(null);
-  const onFecharRef = useRef(onFechar);
 
   const ocupado = estruturando || salvando;
 
   useEffect(() => {
     ocupadoRef.current = ocupado;
   }, [ocupado]);
-
-  useEffect(() => {
-    onFecharRef.current = onFechar;
-  }, [onFechar]);
 
   useEffect(() => {
     montadoRef.current = true;
@@ -94,47 +87,12 @@ export default function ModalNovaHistoria({
     };
   }, []);
 
-  useEffect(() => {
-    const focoAnterior = document.activeElement as HTMLElement | null;
-    inputTituloRef.current?.focus();
-
-    function aoPressionarTecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape' && !ocupadoRef.current) {
-        onFecharRef.current();
-        return;
-      }
-
-      if (evento.key !== 'Tab' || !dialogRef.current) {
-        return;
-      }
-
-      const focaveis = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(SELETOR_FOCAVEIS)
-      ).filter((el) => el.offsetParent !== null);
-
-      if (focaveis.length === 0) {
-        evento.preventDefault();
-        return;
-      }
-
-      const primeiro = focaveis[0];
-      const ultimo = focaveis[focaveis.length - 1];
-
-      if (evento.shiftKey && document.activeElement === primeiro) {
-        evento.preventDefault();
-        ultimo.focus();
-      } else if (!evento.shiftKey && document.activeElement === ultimo) {
-        evento.preventDefault();
-        primeiro.focus();
-      }
-    }
-
-    document.addEventListener('keydown', aoPressionarTecla);
-    return () => {
-      document.removeEventListener('keydown', aoPressionarTecla);
-      focoAnterior?.focus();
-    };
-  }, []);
+  useModalFoco({
+    dialogRef,
+    focoInicialRef: inputTituloRef,
+    bloqueado: ocupado,
+    onFechar,
+  });
 
   const epicoSelecionado = useMemo(
     () => epicos.find((item) => item.id === epicoId) ?? null,

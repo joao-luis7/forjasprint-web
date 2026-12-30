@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import { useModalFoco } from '../../infrastructure/services/use-modal-foco.ts';
 import { atualizarProjeto, criarProjeto } from '../services/servico-projeto.ts';
 import {
   mapearErrosCamposApiProjeto,
@@ -16,9 +17,6 @@ interface ModalProjetoProps {
   onSalvo: () => Promise<void>;
   onSessaoExpirada: () => void;
 }
-
-const SELETOR_FOCAVEIS =
-  'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Modal de criacao e edicao de projeto usando ProjetoRequestDTO (sem campo id).
@@ -44,57 +42,17 @@ export default function ModalProjeto({
   const dialogRef = useRef<HTMLElement>(null);
   const inputNomeRef = useRef<HTMLInputElement>(null);
   const enviandoRef = useRef(false);
-  const onFecharRef = useRef(onFechar);
 
   useEffect(() => {
     enviandoRef.current = enviando;
   }, [enviando]);
 
-  useEffect(() => {
-    onFecharRef.current = onFechar;
-  }, [onFechar]);
-
-  useEffect(() => {
-    const focoAnterior = document.activeElement as HTMLElement | null;
-    inputNomeRef.current?.focus();
-
-    function aoPressionarTecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape' && !enviandoRef.current) {
-        onFecharRef.current();
-        return;
-      }
-
-      if (evento.key !== 'Tab' || !dialogRef.current) {
-        return;
-      }
-
-      const focaveis = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(SELETOR_FOCAVEIS)
-      ).filter((el) => el.offsetParent !== null);
-
-      if (focaveis.length === 0) {
-        evento.preventDefault();
-        return;
-      }
-
-      const primeiro = focaveis[0];
-      const ultimo = focaveis[focaveis.length - 1];
-
-      if (evento.shiftKey && document.activeElement === primeiro) {
-        evento.preventDefault();
-        ultimo.focus();
-      } else if (!evento.shiftKey && document.activeElement === ultimo) {
-        evento.preventDefault();
-        primeiro.focus();
-      }
-    }
-
-    document.addEventListener('keydown', aoPressionarTecla);
-    return () => {
-      document.removeEventListener('keydown', aoPressionarTecla);
-      focoAnterior?.focus();
-    };
-  }, []);
+  useModalFoco({
+    dialogRef,
+    focoInicialRef: inputNomeRef,
+    bloqueado: enviando,
+    onFechar,
+  });
 
   function limparErroCampo(campo: string) {
     if (errosCampos[campo]) {

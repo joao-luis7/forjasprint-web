@@ -1,4 +1,4 @@
-import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import { extrairMensagemErroApi } from '../../infrastructure/api/cliente-http.ts';
 import type { ErroCampoApi } from '../../infrastructure/types/erro-api.ts';
 import type { CadastroRequest, LoginRequest } from '../types/autenticacao.ts';
 
@@ -103,25 +103,9 @@ export function mapearErrosCamposApi(
   return { erros, naoMapeados };
 }
 
-function ehErroRede(erro: unknown): boolean {
-  return (
-    erro instanceof TypeError &&
-    /fetch|network|load failed/i.test(erro.message || '')
-  );
-}
-
 /**
  * Extrai mensagem amigavel para erros de autenticacao ou indisponibilidade da API.
  */
 export function obterMensagemErroAutenticacao(erro: unknown, mensagemPadrao: string): string {
-  if (erro instanceof ErroApi) {
-    return erro.message || mensagemPadrao;
-  }
-  if (ehErroRede(erro)) {
-    return 'Não foi possível conectar ao servidor. Verifique se a API está em execução e tente novamente.';
-  }
-  if (erro instanceof Error && erro.message) {
-    return erro.message;
-  }
-  return mensagemPadrao;
+  return extrairMensagemErroApi(erro, mensagemPadrao);
 }

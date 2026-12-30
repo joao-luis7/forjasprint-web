@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
+import { useModalFoco } from '../../infrastructure/services/use-modal-foco.ts';
 
 interface ModalConfirmacaoBacklogProps {
   titulo: string;
@@ -11,12 +12,6 @@ interface ModalConfirmacaoBacklogProps {
   onConfirmar: () => Promise<void>;
 }
 
-const SELETOR_FOCAVEIS =
-  'button:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/**
- * Modal acessivel de confirmacao explicita para arquivamento de historia ou regeracao de backlog.
- */
 export default function ModalConfirmacaoBacklog({
   titulo,
   descricao,
@@ -30,58 +25,13 @@ export default function ModalConfirmacaoBacklog({
   const idTitulo = useId();
   const dialogRef = useRef<HTMLElement>(null);
   const btnCancelarRef = useRef<HTMLButtonElement>(null);
-  const processandoRef = useRef(processando);
-  const onCancelarRef = useRef(onCancelar);
 
-  useEffect(() => {
-    processandoRef.current = processando;
-  }, [processando]);
-
-  useEffect(() => {
-    onCancelarRef.current = onCancelar;
-  }, [onCancelar]);
-
-  useEffect(() => {
-    const focoAnterior = document.activeElement as HTMLElement | null;
-    btnCancelarRef.current?.focus();
-
-    function aoPressionarTecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape' && !processandoRef.current) {
-        onCancelarRef.current();
-        return;
-      }
-
-      if (evento.key !== 'Tab' || !dialogRef.current) {
-        return;
-      }
-
-      const focaveis = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(SELETOR_FOCAVEIS)
-      ).filter((el) => el.offsetParent !== null);
-
-      if (focaveis.length === 0) {
-        evento.preventDefault();
-        return;
-      }
-
-      const primeiro = focaveis[0];
-      const ultimo = focaveis[focaveis.length - 1];
-
-      if (evento.shiftKey && document.activeElement === primeiro) {
-        evento.preventDefault();
-        ultimo.focus();
-      } else if (!evento.shiftKey && document.activeElement === ultimo) {
-        evento.preventDefault();
-        primeiro.focus();
-      }
-    }
-
-    document.addEventListener('keydown', aoPressionarTecla);
-    return () => {
-      document.removeEventListener('keydown', aoPressionarTecla);
-      focoAnterior?.focus();
-    };
-  }, []);
+  useModalFoco({
+    dialogRef,
+    focoInicialRef: btnCancelarRef,
+    bloqueado: processando,
+    onFechar: onCancelar,
+  });
 
   return (
     <div

@@ -1,4 +1,4 @@
-import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
+import { extrairMensagemErroApi } from '../../infrastructure/api/cliente-http.ts';
 import type {
   CriterioBdd,
   EpicoResponse,
@@ -342,44 +342,10 @@ export function validarEParsearRascunhoHistoriaZeroApi(
  * Traduz erros da API de Backlog Macro ou falhas de rede em mensagens acionaveis ao criador.
  */
 export function obterMensagemErroBacklog(erro: unknown, mensagemPadrao: string): string {
-  if (erro instanceof ErroApi) {
-    const ehFallbackGenericoCliente = erro.message === 'Nao foi possivel concluir a operacao.';
-
-    if (erro.campos.length > 0) {
-      const mensagensCampos = erro.campos
-        .map((item) => item?.mensagem?.trim())
-        .filter((msg): msg is string => Boolean(msg));
-      if (mensagensCampos.length > 0) {
-        return mensagensCampos.join(' ');
-      }
-    }
-
-    if (!ehFallbackGenericoCliente && erro.message) {
-      return erro.message;
-    }
-
-    if (erro.status === 422) {
-      return 'A resposta da IA não atendeu ao schema oficial após as 2 retentativas automáticas. Tente novamente ou utilize o Modo Zero-API.';
-    }
-    if (erro.status === 502) {
-      return 'O provedor de IA configurado falhou ao processar a solicitação. Tente novamente ou utilize o Modo Zero-API.';
-    }
-    if (erro.status === 409) {
-      return 'Conflito concorrente ao salvar no Backlog Macro. Atualize a tela e tente novamente.';
-    }
-    if (erro.status === 404) {
-      return 'Projeto, épico ou história não encontrado.';
-    }
-    return mensagemPadrao;
-  }
-
-  if (erro instanceof TypeError) {
-    return 'Não foi possível conectar ao servidor. Verifique se a API está em execução.';
-  }
-
-  if (erro instanceof Error && erro.message) {
-    return erro.message;
-  }
-
-  return mensagemPadrao;
+  return extrairMensagemErroApi(erro, mensagemPadrao, {
+    404: 'Projeto, épico ou história não encontrado.',
+    409: 'Conflito concorrente ao salvar no Backlog Macro. Atualize a tela e tente novamente.',
+    422: 'A resposta da IA não atendeu ao schema oficial após as 2 retentativas automáticas. Tente novamente ou utilize o Modo Zero-API.',
+    502: 'O provedor de IA configurado falhou ao processar a solicitação. Tente novamente ou utilize o Modo Zero-API.',
+  });
 }

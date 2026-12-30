@@ -1,6 +1,6 @@
 import type { ErroCampoApi, ErrorResponseApi } from '../types/erro-api.ts';
 
-const URL_BASE_API: string = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
+const URL_BASE_API: string = import.meta.env?.VITE_API_URL || 'http://localhost:8080/api/v1';
 const CHAVE_TOKEN_SESSAO = 'forjasprint_token_jwt';
 
 export interface OpcoesRequisicaoApi {
@@ -107,4 +107,48 @@ export async function requisitarApi<T = unknown>(
   }
 
   return dados as T;
+}
+
+const FALLBACK_GENERICO_CLIENTE = 'Nao foi possivel concluir a operacao.';
+
+/**
+ * Extrai mensagem amigavel e acionavel de ErroApi, falhas de rede (TypeError) ou erros genericos.
+ * Modulos passam apenas o mapa de mensagens especificas por status HTTP.
+ */
+export function extrairMensagemErroApi(
+  erro: unknown,
+  mensagemPadrao: string,
+  mensagensPorStatus: Readonly<Record<number, string>> = {}
+): string {
+  if (erro instanceof ErroApi) {
+    if (erro.campos.length > 0) {
+      const mensagensCampos = erro.campos
+        .map((item) => item?.mensagem?.trim())
+        .filter((msg): msg is string => Boolean(msg));
+      if (mensagensCampos.length > 0) {
+        return mensagensCampos.join(' ');
+      }
+    }
+
+    if (erro.message && erro.message !== FALLBACK_GENERICO_CLIENTE) {
+      return erro.message;
+    }
+
+    const mensagemStatus = mensagensPorStatus[erro.status];
+    if (mensagemStatus) {
+      return mensagemStatus;
+    }
+
+    return mensagemPadrao;
+  }
+
+  if (erro instanceof TypeError) {
+    return 'Não foi possível conectar ao servidor. Verifique se a API está em execução.';
+  }
+
+  if (erro instanceof Error && erro.message) {
+    return erro.message;
+  }
+
+  return mensagemPadrao;
 }

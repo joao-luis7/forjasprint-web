@@ -1,13 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
+import { useModalFoco } from '../../infrastructure/services/use-modal-foco.ts';
 
 interface ModalConfirmacaoCancelamentoProps {
   cancelando: boolean;
   onCancelar: () => void;
   onConfirmar: () => void;
 }
-
-const SELETOR_FOCAVEIS =
-  'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Modal de confirmacao explicita antes de cancelar uma sessao ativa de Discovery (transicao imutavel).
@@ -19,60 +17,13 @@ export default function ModalConfirmacaoCancelamento({
 }: ModalConfirmacaoCancelamentoProps) {
   const dialogRef = useRef<HTMLElement>(null);
   const botaoVoltarRef = useRef<HTMLButtonElement>(null);
-  const cancelandoRef = useRef(false);
-  const onCancelarRef = useRef(onCancelar);
 
-  useEffect(() => {
-    cancelandoRef.current = cancelando;
-  }, [cancelando]);
-
-  useEffect(() => {
-    onCancelarRef.current = onCancelar;
-  }, [onCancelar]);
-
-  useEffect(() => {
-    const focoAnterior = document.activeElement as HTMLElement | null;
-    botaoVoltarRef.current?.focus();
-
-    function aoPressionarTecla(evento: KeyboardEvent) {
-      if (evento.key === 'Escape' && !cancelandoRef.current) {
-        onCancelarRef.current();
-        return;
-      }
-
-      if (evento.key !== 'Tab' || !dialogRef.current) {
-        return;
-      }
-
-      const focaveis = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(SELETOR_FOCAVEIS)
-      ).filter((el) => el.offsetParent !== null);
-
-      if (focaveis.length === 0) {
-        evento.preventDefault();
-        return;
-      }
-
-      const primeiro = focaveis[0];
-      const ultimo = focaveis[focaveis.length - 1];
-
-      if (evento.shiftKey && document.activeElement === primeiro) {
-        evento.preventDefault();
-        ultimo.focus();
-      } else if (!evento.shiftKey && document.activeElement === ultimo) {
-        evento.preventDefault();
-        primeiro.focus();
-      }
-    }
-
-    document.addEventListener('keydown', aoPressionarTecla);
-    return () => {
-      document.removeEventListener('keydown', aoPressionarTecla);
-      if (focoAnterior?.isConnected) {
-        focoAnterior.focus();
-      }
-    };
-  }, []);
+  useModalFoco({
+    dialogRef,
+    focoInicialRef: botaoVoltarRef,
+    bloqueado: cancelando,
+    onFechar: onCancelar,
+  });
 
   return (
     <div

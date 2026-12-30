@@ -3,9 +3,10 @@ import { Link, useParams } from 'react-router-dom';
 import { useSessao } from '../../autenticacao/services/contexto-sessao.ts';
 import { listarConfiguracoesIa } from '../../configuracao-ia/services/servico-configuracao-ia.ts';
 import {
-  MAPA_PROVEDORES_IA,
-  type ConfiguracaoIaResponse,
-} from '../../configuracao-ia/types/configuracao-ia.ts';
+  RESUMO_IA_NAVEGACAO_INICIAL,
+  resumirConfiguracaoIa,
+  type ResumoIaNavegacao,
+} from '../../infrastructure/services/resumo-ia.ts';
 import { buscarSessaoDiscoveryAtiva } from '../../discovery/services/servico-discovery.ts';
 import type { SessaoDiscoveryResponse } from '../../discovery/types/discovery.ts';
 import { ErroApi } from '../../infrastructure/api/cliente-http.ts';
@@ -40,33 +41,6 @@ import type {
 } from '../types/escopo-prd.ts';
 import '../assets/css/escopo-prd.css';
 
-interface ResumoIaLocal {
-  conectado: boolean;
-  rotuloSidebar: string;
-  descricaoSeletor: string;
-}
-
-const RESUMO_IA_INICIAL: ResumoIaLocal = {
-  conectado: false,
-  rotuloSidebar: 'Modo Zero-API',
-  descricaoSeletor:
-    'Nenhuma chave BYOK ativa configurada. Configure em IA (BYOK) ou use o Modo Zero-API.',
-};
-
-function resumirConfiguracaoIa(lista: ConfiguracaoIaResponse[]): ResumoIaLocal {
-  const ativas = lista.filter((item) => item.ativo);
-  if (ativas.length === 0) {
-    return RESUMO_IA_INICIAL;
-  }
-  const padrao = ativas.find((item) => item.padraoWorkspace) ?? ativas[0];
-  const nome = MAPA_PROVEDORES_IA[padrao.provedor]?.nomeExibicao ?? padrao.provedor;
-  return {
-    conectado: true,
-    rotuloSidebar: `${padrao.modeloPadrao} • OK`,
-    descricaoSeletor: `Executar usando ${nome} (${padrao.modeloPadrao})`,
-  };
-}
-
 /**
  * Tela de Visualizacao, Edicao e Aprovacao de Escopo / PRD do projeto (PB-05).
  */
@@ -88,7 +62,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
   const [historicoPrd, setHistoricoPrd] = useState<EscopoPrdResponse[]>([]);
   const [prdSelecionadoId, setPrdSelecionadoId] = useState<number | null>(null);
   const [sessaoAtiva, setSessaoAtiva] = useState<SessaoDiscoveryResponse | null>(null);
-  const [resumoIa, setResumoIa] = useState<ResumoIaLocal>(RESUMO_IA_INICIAL);
+  const [resumoIa, setResumoIa] = useState<ResumoIaNavegacao>(RESUMO_IA_NAVEGACAO_INICIAL);
   const [totalHistoriasBacklog, setTotalHistoriasBacklog] = useState<number | null>(null);
 
   const [carregando, setCarregando] = useState(projetoId !== null);
@@ -114,7 +88,7 @@ function EscopoPrdConteudo({ projetoId }: EscopoPrdConteudoProps) {
     };
   }, []);
 
-  const buscarResumoIaSeguro = useCallback(async (): Promise<ResumoIaLocal | null> => {
+  const buscarResumoIaSeguro = useCallback(async (): Promise<ResumoIaNavegacao | null> => {
     try {
       const lista = await listarConfiguracoesIa();
       return resumirConfiguracaoIa(Array.isArray(lista) ? lista : []);
