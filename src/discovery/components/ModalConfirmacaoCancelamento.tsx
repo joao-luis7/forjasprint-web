@@ -20,10 +20,15 @@ export default function ModalConfirmacaoCancelamento({
   const dialogRef = useRef<HTMLElement>(null);
   const botaoVoltarRef = useRef<HTMLButtonElement>(null);
   const cancelandoRef = useRef(false);
+  const onCancelarRef = useRef(onCancelar);
 
   useEffect(() => {
     cancelandoRef.current = cancelando;
   }, [cancelando]);
+
+  useEffect(() => {
+    onCancelarRef.current = onCancelar;
+  }, [onCancelar]);
 
   useEffect(() => {
     const focoAnterior = document.activeElement as HTMLElement | null;
@@ -31,7 +36,7 @@ export default function ModalConfirmacaoCancelamento({
 
     function aoPressionarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape' && !cancelandoRef.current) {
-        onCancelar();
+        onCancelarRef.current();
         return;
       }
 
@@ -67,7 +72,7 @@ export default function ModalConfirmacaoCancelamento({
         focoAnterior.focus();
       }
     };
-  }, [onCancelar]);
+  }, []);
 
   return (
     <div

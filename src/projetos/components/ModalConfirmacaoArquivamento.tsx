@@ -23,10 +23,15 @@ export default function ModalConfirmacaoArquivamento({
   const dialogRef = useRef<HTMLElement>(null);
   const botaoCancelarRef = useRef<HTMLButtonElement>(null);
   const arquivandoRef = useRef(false);
+  const onCancelarRef = useRef(onCancelar);
 
   useEffect(() => {
     arquivandoRef.current = arquivando;
   }, [arquivando]);
+
+  useEffect(() => {
+    onCancelarRef.current = onCancelar;
+  }, [onCancelar]);
 
   useEffect(() => {
     const focoAnterior = document.activeElement as HTMLElement | null;
@@ -34,7 +39,7 @@ export default function ModalConfirmacaoArquivamento({
 
     function aoPressionarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape' && !arquivandoRef.current) {
-        onCancelar();
+        onCancelarRef.current();
         return;
       }
 
@@ -68,7 +73,7 @@ export default function ModalConfirmacaoArquivamento({
       document.removeEventListener('keydown', aoPressionarTecla);
       focoAnterior?.focus();
     };
-  }, [onCancelar]);
+  }, []);
 
   return (
     <div

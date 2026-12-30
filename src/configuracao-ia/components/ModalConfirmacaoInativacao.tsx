@@ -27,10 +27,15 @@ export default function ModalConfirmacaoInativacao({
   const dialogRef = useRef<HTMLElement>(null);
   const botaoCancelarRef = useRef<HTMLButtonElement>(null);
   const inativandoRef = useRef(false);
+  const onCancelarRef = useRef(onCancelar);
 
   useEffect(() => {
     inativandoRef.current = inativando;
   }, [inativando]);
+
+  useEffect(() => {
+    onCancelarRef.current = onCancelar;
+  }, [onCancelar]);
 
   useEffect(() => {
     const focoAnterior = document.activeElement as HTMLElement | null;
@@ -38,7 +43,7 @@ export default function ModalConfirmacaoInativacao({
 
     function aoPressionarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape' && !inativandoRef.current) {
-        onCancelar();
+        onCancelarRef.current();
         return;
       }
 
@@ -71,7 +76,7 @@ export default function ModalConfirmacaoInativacao({
       document.removeEventListener('keydown', aoPressionarTecla);
       focoAnterior?.focus();
     };
-  }, [onCancelar]);
+  }, []);
 
   return (
     <div

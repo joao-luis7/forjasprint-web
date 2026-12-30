@@ -44,10 +44,15 @@ export default function ModalProjeto({
   const dialogRef = useRef<HTMLElement>(null);
   const inputNomeRef = useRef<HTMLInputElement>(null);
   const enviandoRef = useRef(false);
+  const onFecharRef = useRef(onFechar);
 
   useEffect(() => {
     enviandoRef.current = enviando;
   }, [enviando]);
+
+  useEffect(() => {
+    onFecharRef.current = onFechar;
+  }, [onFechar]);
 
   useEffect(() => {
     const focoAnterior = document.activeElement as HTMLElement | null;
@@ -55,7 +60,7 @@ export default function ModalProjeto({
 
     function aoPressionarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape' && !enviandoRef.current) {
-        onFechar();
+        onFecharRef.current();
         return;
       }
 
@@ -89,7 +94,7 @@ export default function ModalProjeto({
       document.removeEventListener('keydown', aoPressionarTecla);
       focoAnterior?.focus();
     };
-  }, [onFechar]);
+  }, []);
 
   function limparErroCampo(campo: string) {
     if (errosCampos[campo]) {

@@ -48,6 +48,7 @@ export default function ModalProvedorIa({
   const inputModeloRef = useRef<HTMLInputElement>(null);
   const pillRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const salvandoRef = useRef(false);
+  const onFecharRef = useRef(onFechar);
 
   const [provedor, setProvedor] = useState<ProvedorIa>(
     configuracaoEmEdicao?.provedor ?? 'GEMINI'
@@ -75,12 +76,16 @@ export default function ModalProvedorIa({
   }, [salvando]);
 
   useEffect(() => {
+    onFecharRef.current = onFechar;
+  }, [onFechar]);
+
+  useEffect(() => {
     const focoAnterior = document.activeElement as HTMLElement | null;
     inputModeloRef.current?.focus();
 
     function aoPressionarTecla(evento: KeyboardEvent) {
       if (evento.key === 'Escape' && !salvandoRef.current) {
-        onFechar();
+        onFecharRef.current();
         return;
       }
 
@@ -113,7 +118,7 @@ export default function ModalProvedorIa({
       document.removeEventListener('keydown', aoPressionarTecla);
       focoAnterior?.focus();
     };
-  }, [onFechar]);
+  }, []);
 
   function selecionarProvedor(novoProvedor: ProvedorIa) {
     if (novoProvedor === provedor) {

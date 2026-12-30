@@ -35,6 +35,8 @@ function usuarioValido(usuario: unknown): usuario is UsuarioPerfil {
 export default function SessaoProvider({ children }: SessaoProviderProps) {
   const [usuario, setUsuario] = useState<UsuarioPerfil | null>(null);
   const [carregandoSessao, setCarregandoSessao] = useState<boolean>(() => Boolean(obterTokenSessao()));
+  const [erroHidratacao, setErroHidratacao] = useState<string | null>(null);
+  const [tentativaHidratacao, setTentativaHidratacao] = useState(0);
   // Contador monotonico incrementado em login/logout para descartar respostas atrasadas da
   // hidratacao inicial (/autenticacao/eu) e evitar que sobrescrevam uma sessao mais recente.
   const versaoSessaoRef = useRef<number>(0);
@@ -58,18 +60,22 @@ export default function SessaoProvider({ children }: SessaoProviderProps) {
           setUsuario(null);
           return;
         }
+        setErroHidratacao(null);
         setUsuario(perfil);
       })
       .catch((erro: unknown) => {
         if (!ativo || versaoSessaoRef.current !== versaoInicial) {
           return;
         }
-        // Limpa o token apenas em 401 (token invalido/expirado); falhas temporarias de rede ou 5xx
-        // preservam o token para nao derrubar a sessao durante reinicios rapidos do back-end.
+        // Limpa o token apenas em 401 (token invalido/expirado). Em falhas temporarias de rede
+        // ou 5xx, mantem o token e exibe tela de retry em vez de redirecionar para /login.
         if (erro instanceof ErroApi && erro.status === 401) {
           limparTokenSessao();
+          setUsuario(null);
+          setErroHidratacao(null);
+          return;
         }
-        setUsuario(null);
+        setErroHidratacao('Não foi possível conectar ao servidor para validar sua sessão.');
       })
       .finally(() => {
         if (ativo && versaoSessaoRef.current === versaoInicial) {
@@ -80,7 +86,7 @@ export default function SessaoProvider({ children }: SessaoProviderProps) {
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [tentativaHidratacao]);
 
   const entrar = useCallback(async ({ email, senha }: LoginRequest): Promise<UsuarioPerfil> => {
     const resposta = await requisitarApi<LoginResponse>('/autenticacao/login', {
@@ -123,6 +129,7 @@ export default function SessaoProvider({ children }: SessaoProviderProps) {
     versaoSessaoRef.current += 1;
     limparTokenSessao();
     setUsuario(null);
+    setErroHidratacao(null);
     setCarregandoSessao(false);
   }, []);
 
@@ -137,6 +144,32 @@ export default function SessaoProvider({ children }: SessaoProviderProps) {
     }),
     [usuario, carregandoSessao, entrar, cadastrar, sair]
   );
+
+  if (erroHidratacao) {
+    return (
+      <ContextoSessao.Provider value={valor}>
+        <div className="estado-carregamento-sessao" role="alert">
+          <p>{erroHidratacao}</p>
+          <div style={{ display: 'flex', gap: '8px', marginTop: '12px' }}>
+            <button
+              type="button"
+              className="botao-primario"
+              onClick={() => {
+                setErroHidratacao(null);
+                setCarregandoSessao(true);
+                setTentativaHidratacao((atual) => atual + 1);
+              }}
+            >
+              Tentar novamente
+            </button>
+            <button type="button" className="botao-secundario" onClick={sair}>
+              Ir para login
+            </button>
+          </div>
+        </div>
+      </ContextoSessao.Provider>
+    );
+  }
 
   return <ContextoSessao.Provider value={valor}>{children}</ContextoSessao.Provider>;
 }
